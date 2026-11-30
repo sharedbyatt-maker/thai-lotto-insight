@@ -37,11 +37,13 @@ export async function persistFullPrizeDraw(draw: FullPrizeDraw, database = db())
     `).bind(draw.drawDate,draw.sourceHash,completeness,draw.source,draw.sourceUrl,draw.verifiedAt,
       now,draw.firstPrize,draw.last2,completeness,draw.drawDate,draw.sourceHash,Number(hasSummary),draw.drawDate,draw.firstPrize,draw.last2),
     database.prepare(`
-      INSERT OR IGNORE INTO v3_full_prize_entries(draw_date,source_hash,category,winning_number,position_index,created_at)
+      INSERT INTO v3_full_prize_entries(draw_date,source_hash,category,winning_number,position_index,created_at)
       SELECT ?,?,json_extract(value,'$.category'),json_extract(value,'$.number'),json_extract(value,'$.position'),?
       FROM json_each(?) WHERE EXISTS (
         SELECT 1 FROM v3_full_prize_draws WHERE draw_date=? AND source_hash=? AND is_active=1
       )
+      ON CONFLICT(draw_date,source_hash,category,position_index) DO UPDATE SET winning_number=excluded.winning_number
+      WHERE v3_full_prize_entries.winning_number<>excluded.winning_number
     `).bind(draw.drawDate,draw.sourceHash,now,entries,draw.drawDate,draw.sourceHash),
     database.prepare(`
       UPDATE v3_full_prize_draws SET is_active=0

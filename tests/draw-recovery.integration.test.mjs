@@ -137,3 +137,19 @@ test("publishing a run repairs old partial picks atomically and preserves an alr
     assert.deepEqual(picks(),saved);
   } finally {db.close()}
 });
+
+test("full prize storage keeps both official positions for a repeated fifth-prize number", async () => {
+  const db = createTestDatabase();
+  try {
+    const repeated = { ...fullDraw, drawDate: "2019-08-01", sourceHash: "official-repeat",
+      fifthPrize: ["354809",...numbers(400000,98),"354809"] };
+    const partial = { ...repeated, fifthPrize: [...new Set(repeated.fifthPrize)] };
+    const adapter = d1Adapter(db);
+    await store.persistFullPrizeDraw(partial,adapter);
+    assert.equal(db.prepare("SELECT count(*) n FROM v3_full_prize_entries WHERE category='FIFTH_PRIZE'").get().n,99);
+    await store.persistFullPrizeDraw(repeated,adapter);
+    assert.equal(db.prepare("SELECT count(*) n FROM v3_full_prize_entries WHERE category='FIFTH_PRIZE'").get().n,100);
+    assert.equal(db.prepare("SELECT count(*) n FROM v3_full_prize_entries WHERE winning_number='354809'").get().n,2);
+    assert.equal(db.prepare("SELECT completeness FROM v3_full_prize_draws").get().completeness,"FULL_PRIZE_SET_VERIFIED");
+  } finally {db.close()}
+});

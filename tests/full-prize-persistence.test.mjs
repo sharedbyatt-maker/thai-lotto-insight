@@ -9,7 +9,7 @@ const styles=readFileSync(new URL("../app/globals.css",import.meta.url),"utf8");
 
 test("full-prize migration is additive and normalized",()=>{assert.match(migration,/CREATE TABLE `v3_full_prize_draws`/);assert.match(migration,/CREATE TABLE `v3_full_prize_entries`/);assert.match(migration,/CREATE TABLE `v3_full_prize_backfill`/);assert.match(migration,/`source_hash` text NOT NULL/);assert.match(migration,/`winning_number` text NOT NULL/);assert.doesNotMatch(migration,/ALTER TABLE `v3_lottery_draws`|DROP TABLE|DELETE FROM `v3_lottery_draws`/)});
 
-test("persisted prize snapshots are versioned by source hash",()=>{assert.match(store,/ON CONFLICT\(draw_date,source_hash\)/);assert.match(store,/WHERE draw_date=\? AND source_hash=\?/);assert.match(store,/SET is_active=0/);assert.match(store,/INSERT OR IGNORE INTO v3_full_prize_entries/)});
+test("persisted prize snapshots are versioned by source hash",()=>{assert.match(store,/ON CONFLICT\(draw_date,source_hash\)/);assert.match(store,/WHERE draw_date=\? AND source_hash=\?/);assert.match(store,/SET is_active=0/);assert.match(store,/ON CONFLICT\(draw_date,source_hash,category,position_index\)/)});
 
 test("public checker is database-only with no official network fallback",()=>{const publicReader=checker.slice(checker.indexOf("export async function getStoredFullDraw"));assert.match(publicReader,/getPersistedFullDraw/);assert.match(publicReader,/getLatestPersistedFullDraw/);assert.doesNotMatch(publicReader,/fetchOfficialFullDraw|fetch\(/)});
 

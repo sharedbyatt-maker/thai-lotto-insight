@@ -64,6 +64,13 @@
       "when": 1789288176791,
       "tag": "0008_lowly_puppet_master",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796007604251,
+      "tag": "0009_preserve_prize_positions",
+      "breakpoints": true
     }
   ]
 }
