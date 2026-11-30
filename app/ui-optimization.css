@@ -383,3 +383,10 @@ footer { overflow-wrap: anywhere; }
 .dark .ticket-shell button[type="button"]{border-color:#3b624d!important;background:#183327!important;color:#a7ebc1!important}
 .dark .ticket-shell [role="status"]{border-color:#695a32!important;background:#302817!important;color:#f0d99d!important}
 @media(max-width:480px){.ticket-shell>div:first-child{align-items:flex-start}.ticket-shell button[type="button"]{font-size:.7rem;padding:.55rem .7rem}}
+
+
+/* Scanner photo input and official Data Matrix fallback links. */
+.ticket-shell label:has(input[type="file"]){user-select:none}
+.ticket-shell input[type="file]:focus-visible+span{outline:2px solid #168454;outline-offset:3px}
+.dark .ticket-shell label:has(input[type="file"]){border-color:#3b624d!important;background:#183327!important;color:#a7ebc1!important}
+.dark .ticket-shell a[href*="play.google.com"],.dark .ticket-shell a[href*="apps.apple.com"]{color:#8fe4b1!important}
