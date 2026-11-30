@@ -118,12 +118,12 @@ export async function nextBackfillDates(limit=5,maxAttempts=4):Promise<string[]>
 
 export async function markBackfillAttempt(drawDate:string,error?:unknown,draw?:FullPrizeDraw):Promise<void>{
   const now=new Date().toISOString();
-  const result=draw
-    ? await db().prepare("UPDATE v3_full_prize_backfill SET status='completed',attempts=attempts+1,last_error=NULL,last_attempt_at=?,completed_at=?,source_hash=?,completeness=? WHERE draw_date=? AND (status<>'completed' OR source_hash IS NOT ? OR completeness IS NOT ?)").bind(now,now,draw.sourceHash,draw.completeness,drawDate,draw.sourceHash,draw.completeness).run<{meta?:{rows_written?:number}}>
-    : await db().prepare("UPDATE v3_full_prize_backfill SET status='failed',attempts=attempts+1,last_error=?,last_attempt_at=? WHERE draw_date=? AND (status<>'failed' OR last_error IS NOT ?)").bind((error instanceof Error?error.message:String(error??"Unknown backfill error")).slice(0,500),now,drawDate,(error instanceof Error?error.message:String(error??"Unknown backfill error")).slice(0,500)).run<{meta?:{rows_written?:number}}>();
+  const statement=draw
+    ? db().prepare("UPDATE v3_full_prize_backfill SET status='completed',attempts=attempts+1,last_error=NULL,last_attempt_at=?,completed_at=?,source_hash=?,completeness=? WHERE draw_date=?").bind(now,now,draw.sourceHash,draw.completeness,drawDate)
+    : db().prepare("UPDATE v3_full_prize_backfill SET status='failed',attempts=attempts+1,last_error=?,last_attempt_at=? WHERE draw_date=?").bind((error instanceof Error?error.message:String(error??"Unknown backfill error")).slice(0,500),now,drawDate);
+  const result=await statement.run<{meta?:{rows_written?:number}}>();
   logD1WriteAudit("mark_full_prize_backfill",result.meta?.rows_written??0,{drawDate});
 }
-
 export async function getFullPrizeBackfillStatus(){const raw:unknown=await db().prepare("SELECT draw_date,status,attempts,last_error,completeness FROM v3_full_prize_backfill ORDER BY draw_date").all(),items=resultRows<BackfillRow>(raw),counts:Record<string,number>={};let full=0,summary=0;for(const row of items){counts[row.status]=(counts[row.status]??0)+1;if(row.completeness==="FULL_PRIZE_SET_VERIFIED")full++;if(row.completeness==="SUMMARY_VERIFIED")summary++}return{total:items.length,counts,full,summary,recentFailures:items.filter((r:BackfillRow)=>r.status==="failed").slice(-10).map((r:BackfillRow)=>({drawDate:r.draw_date,attempts:r.attempts,lastError:r.last_error,completeness:r.completeness}))}}
 
 export const FULL_PRIZE_STORE_TABLES={draws:"v3_full_prize_draws",entries:"v3_full_prize_entries",backfill:"v3_full_prize_backfill"}as const;
