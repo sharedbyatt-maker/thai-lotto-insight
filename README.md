@@ -1,6 +1,6 @@
 # ThaiLotto Insight
 
-Community lifecycle, privacy, scoring, moderation constraints, and rollback flags are documented in [COMMUNITY.md](COMMUNITY.md).
+Community lifecycle, privacy, scoring, moderation constraints, and rollback flags are documented in the repository's `docs/` directory and the related operational notes below.
 
 ThaiLotto Insight is a public, mobile-first Thai Government Lottery results and historical analytics application. It never presents statistical patterns as guaranteed predictions.
 
@@ -76,6 +76,10 @@ The production build refuses an attempt to enable monetization without explicit 
 6. After restoration, run **Audit all draws**, confirm zero anomalies, then run analysis. Compare verified count, earliest/latest dates, prediction runs, and engine version with the backup report before reopening normal sync.
 
 The V3.3 full JSON backup contains normalized draws, rejected records, queue state, engines, locked predictions, evaluations, statistics, backtests, optimizer/ML records, sync history, source verifications, provider health, audits, system events, community profiles and immutable pick revisions, settlements, favorites, notifications, rate-limit state, full-prize snapshots and full-prize backfill state. Restore accepts both legacy V3.2 backups and complete V3.3 backups; tables absent from a legacy backup remain empty. This prevents the verified historical set and community audit history from depending on one live D1 database.
+
+## Offline behaviour
+
+The service worker caches only the offline shell, favicon, and same-origin static assets (scripts, styles, images, and fonts). It never caches API responses, verified lottery results, admin pages, or private ticket data. When offline, navigation shows a clear offline page rather than presenting old lottery results as current. Previously loaded application assets may remain available for faster startup.
 
 ## Freshness and source health
 

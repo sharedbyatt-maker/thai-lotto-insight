@@ -50,4 +50,4 @@ export async function checkTicket(ticket: string, date?: string) {
   return { ...result, isWinner: result.isWinner === false && result.verificationStatus !== "FULL_PRIZE_SET_VERIFIED" ? null : result.isWinner };
 }
 
-export async function checkSavedTickets(tickets:{id:string;ticket:string;date?:string}[]){return request<{results:{id:string;status:string;result?:TicketResult}[]}>('/api/check/batch',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({tickets})})}
+export async function checkSavedTickets(tickets:{id:string;ticket:string;date?:string}[]){const results:{id:string;status:string;result?:TicketResult}[]=[];let failedBatches=0;for(let i=0;i<tickets.length;i+=50){try{const payload=await request<{results:{id:string;status:string;result?:TicketResult}[]}>('/api/check/batch',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({tickets:tickets.slice(i,i+50)})});results.push(...payload.results)}catch{failedBatches++}}if(tickets.length&&results.length===0)throw new Error('All ticket-check batches failed.');return{results,failedBatches}}

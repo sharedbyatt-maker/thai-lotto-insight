@@ -33,13 +33,21 @@ async function fetchWithBackoff(attempts = 4) {
 // Successful polling is deliberately not persisted: a no-change poll is not
 // an operational event worth spending a D1 row on. Failures remain observable.
 async function recordScheduledFailure(now: Date, startedAt: number, error: unknown) {
-  await env.DB.prepare(`
+  const result=await env.DB.prepare(`
     INSERT INTO v3_provider_health_events
       (provider,endpoint,request_type,success,validation_failure,latency_ms,http_status,error_message,created_at)
     VALUES ('Government Lottery Office (GLO)',?,'scheduled_latest',0,0,?,NULL,?,?)
   `).bind(GLO_LATEST_API,Date.now()-startedAt,
     error instanceof Error ? error.message.slice(0,500) : "Scheduled provider request failed",
-    now.toISOString()).run();
+    now.toISOString()).run<{meta?:{rows_written?:number}}>();
+  logD1WriteAudit("scheduled_provider_failure",result.meta?.rows_written??0,{provider:"GLO"});
+}
+
+async function recordScheduledSuccess(now:Date,startedAt:number,forceRecord=false){
+  const previous=await env.DB.prepare("SELECT success FROM v3_provider_health_events WHERE provider=? AND endpoint=? ORDER BY id DESC LIMIT 1").bind("Government Lottery Office (GLO)",GLO_LATEST_API).first<{success:number}>();
+  if(!forceRecord&&(!previous||previous.success!==0))return;
+  const result=await env.DB.prepare("INSERT INTO v3_provider_health_events(provider,endpoint,request_type,success,validation_failure,latency_ms,http_status,error_message,created_at) VALUES(?,?,'scheduled_latest',1,0,?,200,NULL,?)").bind("Government Lottery Office (GLO)",GLO_LATEST_API,Date.now()-startedAt,now.toISOString()).run<{meta?:{rows_written?:number}}>();
+  logD1WriteAudit("scheduled_provider_success",result.meta?.rows_written??0,{provider:"GLO",recovery:previous?.success===0});
 }
 
 async function processVerifiedDraw(drawDate: string, sourceHash: string) {
@@ -71,6 +79,7 @@ export async function runDrawDaySync(now = new Date(), force = false) {
     if (draw.drawDate > date) throw new Error("GLO returned a future draw date");
     const saved = await persistFullPrizeDraw(draw);
     upstreamVerified = true;
+    await recordScheduledSuccess(now,startedAt,saved.changed);
     if (saved.changed) {
       await env.DB.prepare(
         "INSERT INTO v3_sync_runs(provider,status,started_at,completed_at,imported_count,invalid_count,duplicate_count,processed_count,error_message) VALUES(?,?,?,?,?,?,?,?,NULL)",
