@@ -8,5 +8,5 @@ export async function readBoundedRequestBody(request:Request,{maxBytes,contentTy
   const reader=request.body.getReader(),chunks:Uint8Array[]=[];let size=0;
   try{while(true){const{done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>maxBytes){await reader.cancel().catch(()=>undefined);return{body:null,response:Response.json({error:"Request body is too large"},{status:413})};}chunks.push(value)}}catch{return{body:null,response:Response.json({error:"Unable to read request body"},{status:400})};}
   const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
-  return{body:new TextDecoder("utf-8",{fatal:true}).decode(bytes),response:null};
+  try{return{body:new TextDecoder("utf-8",{fatal:true}).decode(bytes),response:null}}catch{return{body:null,response:Response.json({error:"Request body must be valid UTF-8"},{status:400})}}
 }

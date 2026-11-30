@@ -6,6 +6,7 @@ import {MIN_HISTORY} from "./analytics";
 import { runAnalysisPipeline } from "./engine";
 import { GLO_LATEST_API } from "./providers";
 import { acquireJobLock, releaseJobLock } from "./operational-guards";
+import { logD1WriteAudit } from "./d1-write-audit";
 
 export const IMMUTABLE_2026_09_16_TOP5=["87","06","58","83","61"] as const;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -60,10 +61,11 @@ async function processVerifiedDraw(drawDate: string, sourceHash: string) {
   if (!owner) return;
   try {
     await runAnalysisPipeline();
-    await env.DB.prepare(`
+    const event=await env.DB.prepare(`
       INSERT INTO v3_system_events(level,event_type,message,metadata,created_at)
       VALUES ('info','draw_processed',?,NULL,?)
-    `).bind(key,new Date().toISOString()).run();
+    `).bind(key,new Date().toISOString()).run<{meta?:{rows_written?:number}}>();
+    logD1WriteAudit("draw_processed_event",event.meta?.rows_written??0,{drawDate});
   } finally { await releaseJobLock("analysis",owner); }
 }
 
@@ -81,9 +83,10 @@ export async function runDrawDaySync(now = new Date(), force = false) {
     upstreamVerified = true;
     await recordScheduledSuccess(now,startedAt,saved.changed);
     if (saved.changed) {
-      await env.DB.prepare(
+      const syncRun=await env.DB.prepare(
         "INSERT INTO v3_sync_runs(provider,status,started_at,completed_at,imported_count,invalid_count,duplicate_count,processed_count,error_message) VALUES(?,?,?,?,?,?,?,?,NULL)",
-      ).bind(draw.source,"success",new Date(startedAt).toISOString(),new Date().toISOString(),saved.summaryChanged ? 1 : 0,0,0,1).run();
+      ).bind(draw.source,"success",new Date(startedAt).toISOString(),new Date().toISOString(),saved.summaryChanged ? 1 : 0,0,0,1).run<{meta?:{rows_written?:number}}>();
+      logD1WriteAudit("draw_sync_success_run",syncRun.meta?.rows_written??0,{provider:"GLO"});
     }
     const archive = await env.DB.prepare("SELECT count(*) n FROM v3_lottery_draws WHERE validation_status='valid'").first<number>("n");
     const backlog = await env.DB.prepare("SELECT id FROM v3_import_queue WHERE status IN ('pending','retry') LIMIT 1").first();
@@ -93,9 +96,10 @@ export async function runDrawDaySync(now = new Date(), force = false) {
   } catch (error) {
     const message = error instanceof Error ? error.message : "Draw sync failed";
     if (!force && !upstreamVerified) await recordScheduledFailure(now,startedAt,error);
-    await env.DB.prepare(
+    const failedRun=await env.DB.prepare(
       "INSERT INTO v3_sync_runs(provider,status,started_at,completed_at,imported_count,invalid_count,duplicate_count,processed_count,error_message) VALUES(?,?,?,?,0,0,0,1,?)",
-    ).bind("Government Lottery Office (GLO)","failed",new Date(startedAt).toISOString(),new Date().toISOString(),message.slice(0,500)).run();
+    ).bind("Government Lottery Office (GLO)","failed",new Date(startedAt).toISOString(),new Date().toISOString(),message.slice(0,500)).run<{meta?:{rows_written?:number}}>();
+    logD1WriteAudit("draw_sync_failure_run",failedRun.meta?.rows_written??0,{provider:"GLO"});
     throw error;
   } finally { await releaseJobLock("draw-day-sync", owner); }
 }
