@@ -1,13 +1,6 @@
 import{env}from"cloudflare:workers";
+import{consumeLocalRateLimit}from"./local-rate-limit";
 async function hash(value:string){const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));return[...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,"0")).join("")}
-const localRateCounters=new Map<string,{count:number;resetAt:number}>();
-export function consumeLocalRateLimit(identifier:string,limit=20,windowMs=3_600_000,now=Date.now()){
-  const windowStart=Math.floor(now/windowMs)*windowMs,key=`${identifier}:${windowStart}`;
-  for(const [entry,value] of localRateCounters)if(value.resetAt<=now)localRateCounters.delete(entry);
-  const current=localRateCounters.get(key)??{count:0,resetAt:windowStart+windowMs};
-  current.count++;localRateCounters.set(key,current);
-  return{allowed:current.count<=limit,retryAfterSeconds:Math.max(1,Math.ceil((current.resetAt-now)/1000))};
-}
 export async function consumeRateLimit(request:Request,action:string,limit=20,windowMs=3_600_000){
   const now=Date.now(),windowStart=new Date(Math.floor(now/windowMs)*windowMs).toISOString(),raw=request.headers.get("cf-connecting-ip")??request.headers.get("x-real-ip")??"anonymous",identifier=await hash(`${action}:${raw}`),updatedAt=new Date(now).toISOString();
   try{
