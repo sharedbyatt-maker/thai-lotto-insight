@@ -24,6 +24,7 @@ export default function Home({data}:{data:Data}){
   <PublicHeader/>
   <section className="home-instant" aria-labelledby="instant-results-title">
    <div className="home-instant-head"><div><span className="section-eyebrow">{t.eyebrow}</span><h1 id="instant-results-title">{t.title}</h1><p>{t.intro}</p></div><span className="home-verified-pill"><ShieldCheck size={15}/>{t.verified}</span></div>
+   <div className="home-ticket-first"><QuickTicketCheck latestDate={full?.drawDate??data.latest?.drawDate??""} t={t}/></div>
    <div className="home-instant-grid">
     <section className="home-full-prizes" aria-label={t.full}>
      {full?<><header><div><small>{t.full}</small><h2>{full.drawDate}</h2></div><span className="home-completeness">{full.completeness==="FULL_PRIZE_SET_VERIFIED"?t.fullVerified:t.partial}</span></header>
@@ -40,7 +41,6 @@ export default function Home({data}:{data:Data}){
       </div><footer><span><ShieldCheck size={14}/>{full.source}</span><Link href={`/results/${full.drawDate}`}>{t.details}<ArrowRight size={15}/></Link></footer>
      </>:<div className="home-full-empty"><ShieldCheck size={22}/><b>{t.missing}</b><p>{t.missingInfo}</p><Link href="/results">{t.archive}<ArrowRight size={15}/></Link></div>}
     </section>
-    <QuickTicketCheck latestDate={full?.drawDate??data.latest?.drawDate??""} t={t}/>
    </div>
    <div className="home-recent-heading"><div><span className="section-eyebrow">{t.recent}</span><h2>{t.previous}</h2></div><Link href="/results">{t.all}<ArrowRight size={15}/></Link></div>
    <div className="home-recent-grid">{draws.map((draw,index)=><article className="home-recent-card" key={draw.drawDate}><header><span>{index===0?"LATEST":"DRAW"}</span><time>{draw.drawDate}</time></header><b>{draw.firstPrize}</b><div><span>{t.front} <strong>{draw.front31} · {draw.front32}</strong></span><span>{t.last3} <strong>{draw.last31} · {draw.last32}</strong></span><span>{t.last2} <strong>{draw.last2}</strong></span></div><footer><Link href={`/results/${draw.drawDate}`}>{t.view}<ArrowRight size={13}/></Link><Link href={`/check?date=${draw.drawDate}`}>{t.checkLink}<TicketCheck size={13}/></Link></footer></article>)}</div>
