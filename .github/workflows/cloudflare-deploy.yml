@@ -115,7 +115,6 @@ jobs:
         env:
           SEED_LATEST: ${{ inputs.seed_latest }}
           RECOVER_ARCHIVE: ${{ inputs.recover_archive }}
-          AUTOMATIC_DEPLOY: ${{ github.event_name == 'workflow_run' }}
         run: |
           set -euo pipefail
           config=dist/server/wrangler.production.json
@@ -128,24 +127,8 @@ jobs:
             echo "::error::Production build verification mismatch. Expected $DEPLOY_SHA, received $actual."
             exit 1
           fi
-          if [ "$AUTOMATIC_DEPLOY" = "true" ]; then
-            analysis_secret=$(node scripts/cloudflare-analysis-token.mjs)
-            echo "::add-mask::$analysis_secret"
-            printf '%s\n' "$analysis_secret" | npx wrangler secret put ANALYSIS_TOKEN --config "$config"
-            archive=$(curl --fail --silent --show-error --retry 4 --max-time 20 "$origin/api/results")
-            if jq -e '.count < 100' >/dev/null <<< "$archive"; then
-              RECOVER_ARCHIVE=true
-            else
-              coverage=$(curl --fail --silent --show-error --retry 3 --max-time 30 "$origin/api/dashboard")
-              if jq -e '.coverage | .fullPrizeDraws < .verifiedDraws' >/dev/null <<< "$coverage"; then
-                RECOVER_ARCHIVE=true
-              fi
-            fi
-            latest=$(curl --fail --silent --show-error --retry 3 --max-time 30 "$origin/api/home")
-            if jq -e '.latestFullDraw.completeness != "FULL_PRIZE_SET_VERIFIED"' >/dev/null <<< "$latest"; then
-              RECOVER_ARCHIVE=true
-            fi
-          fi
+          # Historical imports are intentionally manual-only. Automatic deploys
+          # must never start a large archive backfill and exhaust the D1 daily quota.
           if [ "$SEED_LATEST" = "true" ] || [ "$RECOVER_ARCHIVE" = "true" ]; then
             secrets=$(npx wrangler secret list --format json --config "$config")
             if jq -e 'any(.[]; .name == "SYNC_TOKEN")' >/dev/null <<< "$secrets"; then
