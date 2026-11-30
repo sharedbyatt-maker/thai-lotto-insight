@@ -59,8 +59,12 @@ jobs:
           npx wrangler deploy --config "$config" | tee "$RUNNER_TEMP/lotto-deploy.log"
           origin=$(sed -nE 's|^[[:space:]]*(https://thai-lotto-insight\.[a-z0-9-]+\.workers\.dev)[[:space:]]*$|\1|p' "$RUNNER_TEMP/lotto-deploy.log" | head -n 1)
           test -n "$origin"
-          build=$(curl --fail --silent --show-error --retry 4 --max-time 20 "$origin/api/build")
-          jq -e --arg sha "$GITHUB_SHA" '.commitSha == $sha' <<< "$build" >/dev/null
+          build=$(curl --fail --silent --show-error --retry 4 --max-time 20 -H "Cache-Control: no-cache" "$origin/api/build?verify=$GITHUB_RUN_ID")
+          if ! jq -e --arg sha "$GITHUB_SHA" '.commitSha == $sha' >/dev/null <<< "$build"; then
+            actual=$(jq -r '.commitSha // "unknown"' <<< "$build")
+            echo "::error::Production build verification mismatch. Expected $GITHUB_SHA, received $actual."
+            exit 1
+          fi
           if [ "$AUTOMATIC_DEPLOY" = "true" ]; then
             analysis_secret=$(node scripts/cloudflare-analysis-token.mjs)
             echo "::add-mask::$analysis_secret"
