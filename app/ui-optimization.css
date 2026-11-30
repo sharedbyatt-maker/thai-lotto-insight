@@ -811,3 +811,134 @@ footer { overflow-wrap: anywhere; }
  .home-jackpot{min-height:7rem}
 }
 @media(prefers-reduced-motion:reduce){.home-prize-group{transition:none}.home-prize-group:hover{transform:none}}
+
+
+/* Prize board refinement: readable headings, centered number groups, restrained graphite/teal palette. */
+.home-full-prizes{
+  border-color:#cbd4d8;
+  background:linear-gradient(155deg,#fbfcfd 0%,#f1f4f6 100%);
+  box-shadow:0 18px 44px rgba(24,39,52,.09),inset 0 1px 0 rgba(255,255,255,.95);
+}
+.home-prize-grid{gap:.85rem}
+.home-prize-group{
+  border-color:#d5dde1;
+  background:linear-gradient(150deg,#ffffff 0%,#f3f6f8 100%);
+  box-shadow:0 7px 18px rgba(27,43,56,.055),inset 0 1px 0 #fff;
+}
+.home-prize-group>header{min-height:2.2rem;align-items:center}
+.home-prize-group>header>div{gap:.55rem}
+.home-prize-group>header small{
+  display:block!important;
+  color:#263746!important;
+  opacity:1!important;
+  font-size:.82rem!important;
+  font-weight:900!important;
+  line-height:1.4!important;
+  letter-spacing:.005em;
+  text-shadow:none!important;
+}
+.home-prize-count{
+  background:#e8edf0!important;
+  border-color:#cbd5db!important;
+  color:#334654!important;
+  opacity:1!important;
+}
+.home-prize-numbers{
+  display:flex!important;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:center;
+  gap:.5rem;
+  width:100%;
+  padding:.05rem .1rem;
+}
+.home-prize-numbers>b{
+  display:flex;
+  flex:0 1 5.2rem;
+  width:auto!important;
+  min-width:4.8rem;
+  max-width:6.5rem;
+  min-height:2.55rem;
+  align-items:center;
+  justify-content:center;
+  padding:.48rem .55rem;
+  border:1px solid #d5dfe4;
+  border-radius:.72rem;
+  background:linear-gradient(180deg,#f8fafb 0%,#e9eff2 100%);
+  color:#1d3442!important;
+  font-size:.84rem;
+  font-weight:950;
+  text-align:center;
+  letter-spacing:.035em;
+  font-variant-numeric:tabular-nums;
+  box-shadow:0 3px 8px rgba(30,48,60,.06),inset 0 1px 0 #fff;
+}
+.home-prize-numbers>b:hover{
+  border-color:#83b8ad;
+  background:linear-gradient(180deg,#f0f8f6,#e3f0ed);
+}
+.home-prize-amount{
+  border-color:#e4d3a8;
+  background:linear-gradient(180deg,#fffaf0,#f4e9cf);
+  color:#72551f!important;
+  box-shadow:0 3px 9px rgba(95,72,29,.07),inset 0 1px 0 #fff;
+}
+.home-jackpot{
+  border-color:#c9aa68;
+  background:radial-gradient(circle at 86% 15%,rgba(255,255,255,.16),transparent 35%),linear-gradient(125deg,#263c4b 0%,#315968 58%,#263e4b 100%);
+  box-shadow:0 14px 30px rgba(31,54,68,.18),inset 0 1px 0 rgba(255,255,255,.15);
+}
+.home-jackpot small{color:#e3edf0}
+.home-jackpot strong{color:#fff8e9}
+.dark .home-full-prizes{
+  border-color:#3b4a56!important;
+  background:linear-gradient(155deg,#18232d 0%,#131d26 100%)!important;
+  box-shadow:0 18px 42px rgba(0,0,0,.26),inset 0 1px 0 rgba(255,255,255,.035)!important;
+}
+.dark .home-prize-group{
+  border-color:#3a4a56!important;
+  background:linear-gradient(150deg,#202c37 0%,#19252f 100%)!important;
+  box-shadow:0 8px 20px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.035)!important;
+}
+.dark .home-prize-group>header small{
+  color:#f0f4f7!important;
+  opacity:1!important;
+  text-shadow:none!important;
+}
+.dark .home-prize-count{
+  border-color:#53636e!important;
+  background:#34434e!important;
+  color:#f0f4f7!important;
+}
+.dark .home-prize-numbers>b{
+  border-color:#465661!important;
+  background:linear-gradient(180deg,#34434e 0%,#293843 100%)!important;
+  color:#f5f7f9!important;
+  box-shadow:0 3px 8px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.06)!important;
+}
+.dark .home-prize-numbers>b:hover{
+  border-color:#79b9aa!important;
+  background:linear-gradient(180deg,#3c5a60,#304b52)!important;
+}
+.dark .home-prize-amount{
+  border-color:#806b43!important;
+  background:linear-gradient(180deg,#f8edcf,#e8d8ae)!important;
+  color:#5e481d!important;
+}
+.dark .home-jackpot{
+  border-color:#9c8654!important;
+  background:radial-gradient(circle at 86% 15%,rgba(255,255,255,.12),transparent 35%),linear-gradient(125deg,#253b4a 0%,#315a67 58%,#263e4c 100%)!important;
+}
+.dark .home-jackpot small{color:#e4edf1!important}
+.dark .home-jackpot strong{color:#fff8e8!important}
+.dark .home-prize-unavailable{color:#d6e0e5!important;text-align:center}
+@media(max-width:640px){
+ .home-prize-grid{grid-template-columns:minmax(0,1fr)}
+ .home-prize-group{padding:.9rem}
+ .home-prize-group>header{margin-bottom:.7rem}
+ .home-prize-numbers{gap:.48rem}
+ .home-prize-numbers>b{flex:0 1 5.15rem;min-height:2.45rem;font-size:.8rem}
+}
+@media(prefers-reduced-motion:reduce){
+ .home-prize-group:hover{transform:none}
+}
