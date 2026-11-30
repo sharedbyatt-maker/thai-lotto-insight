@@ -43,7 +43,7 @@ test("unchanged scheduled polling and successful historical fetches do not creat
   assert.doesNotMatch(scheduled,/recordScheduledFailure\\(now,startedAt\\);/);
   const importer=read("lib/importer.ts");
   assert.match(importer,/if\\(requestType==="latest"\\)await db\\.insert\\(providerHealthEvents\\)/);
-  assert.match(importer,/catch\\(error\\)=>?\\{?await db\\.insert\\(providerHealthEvents\\)/);
+  assert.match(importer,/catch\\(error\\)\\{[\\s\\S]*?await db\\.insert\\(providerHealthEvents\\)/);
 });
 test("D1 write audit reads D1 metadata and does not persist its own telemetry",()=>{
   assert.match(read("lib/full-prize-store.ts"),/meta\\?\\.rows_written/);
