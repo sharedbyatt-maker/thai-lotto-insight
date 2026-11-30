@@ -18,3 +18,6 @@ test("backfill control is admin protected and bounded",()=>{assert.match(route,/
 test("ticket form preserves Thai digits and rejects rather than truncates overlength input",()=>{assert.match(checkerPage,/\[๐-๙\]/);assert.doesNotMatch(checkerPage,/slice\(0,6\)/);assert.match(checkerPage,/normalized\.length!==6/)});
 
 test("full prize results render every prize tier as visible responsive number grids",()=>{for(const tier of["secondPrize","thirdPrize","fourthPrize","fifthPrize"])assert.match(prizePanel,new RegExp(`draw\\.${tier}`));assert.doesNotMatch(prizePanel,/<details|<summary/);assert.match(prizePanel,/FULL PRIZE DATA VERIFIED/);assert.match(prizePanel,/SUMMARY VERIFIED/);assert.match(prizePanel,/Check Your 6-Digit Ticket/);assert.match(styles,/\.result-number-grid-five/);assert.match(styles,/\.result-number-grid-six/);assert.match(styles,/@media\(max-width:420px\)[\s\S]*grid-template-columns:repeat\(2/)});
+
+const deployWorkflow=readFileSync(new URL("../.github/workflows/cloudflare-deploy.yml",import.meta.url),"utf8");
+test("production deployment URL parser accepts the configured multi-label workers.dev hostname",()=>{assert.match(deployWorkflow,/thai-lotto-insight\\(\\\\\\\\?\\.\[a-z0-9-\]\+\\)\+/);assert.match(deployWorkflow,/thai-lotto-insight\\(\\.[a-z0-9-]+\)\+\\.workers\\.dev/)});
