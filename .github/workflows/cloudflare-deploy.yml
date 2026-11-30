@@ -122,7 +122,7 @@ jobs:
           npx wrangler deploy --config "$config" | tee "$RUNNER_TEMP/lotto-deploy.log"
           origin=$(sed -nE 's|^[[:space:]]*(https://thai-lotto-insight(\.[a-z0-9-]+)+\.workers\.dev)[[:space:]]*$|\1|p' "$RUNNER_TEMP/lotto-deploy.log" | head -n 1)
           test -n "$origin"
-          build=$(curl --fail --silent --show-error --retry 4 --max-time 20 -H "Cache-Control: no-cache" "$origin/api/build?verify=$GITHUB_RUN_ID")
+          build=$(curl --fail --silent --show-error --retry 4 --max-time 20 -H "Cache-Control: no-cache, no-store, max-age=0" -H "Pragma: no-cache" "$origin/api/build?verify=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$(date +%s)")
           if ! jq -e --arg sha "$DEPLOY_SHA" '.commitSha == $sha' >/dev/null <<< "$build"; then
             actual=$(jq -r '.commitSha // "unknown"' <<< "$build")
             echo "::error::Production build verification mismatch. Expected $DEPLOY_SHA, received $actual."
