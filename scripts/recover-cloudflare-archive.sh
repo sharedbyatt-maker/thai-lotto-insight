@@ -17,6 +17,11 @@ call() {
     fi
     status=${response##*$'\n__HTTP_STATUS__:'}
     body=${response%$'\n__HTTP_STATUS__:'*}
+    if [[ "$status" == "500" && "$body" == *"exceeded D1's free tier daily row write limit"* ]]; then
+      printf '::warning::D1 daily write quota is exhausted; archive backfill is deferred until quota reset or plan upgrade.\n' >&2
+      printf '{"status":"deferred","reason":"D1_DAILY_WRITE_QUOTA"}'
+      return 0
+    fi
     if [[ "$status" =~ ^2[0-9][0-9]$ ]]; then
       printf '%s' "$body"
       return 0
@@ -39,6 +44,7 @@ if (( verified < 100 )); then
   remaining=1
   for ((batch=1; batch<=160; batch++)); do
     result=$(call sync --data 'limit=5&deferAnalysis=true')
+    if jq -e '.status == "deferred" and .reason == "D1_DAILY_WRITE_QUOTA"' >/dev/null <<< "$result"; then exit 0; fi
     jq -ce '{status, processed, imported, duplicates, failures, remaining}' <<< "$result"
     remaining=$(jq -er '.remaining | numbers' <<< "$result")
     if (( remaining == 0 )); then break; fi
@@ -49,6 +55,7 @@ fi
 processed=1
 for ((batch=1; batch<=240; batch++)); do
   result=$(call full-prize-backfill --data 'limit=5')
+  if jq -e '.status == "deferred" and .reason == "D1_DAILY_WRITE_QUOTA"' >/dev/null <<< "$result"; then exit 0; fi
   jq -ce '.run | {processed, completed, failed, full, summary}' <<< "$result"
   failed=$(jq -er '.run.failed | numbers' <<< "$result")
   if (( failed > 0 )); then
