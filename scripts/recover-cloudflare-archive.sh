@@ -5,14 +5,21 @@ origin=${1:?Pass the deployed Worker origin}
 : "${SYNC_TOKEN:?A deployment sync credential is required}"
 
 call() {
-  local path=$1
+  local path=$1 response
   shift
-  curl --silent --show-error --fail-with-body --connect-timeout 15 --max-time 100 \
+  if ! response=$(curl --silent --show-error --fail-with-body --connect-timeout 15 --max-time 100 \
     --retry 3 --retry-delay 3 --retry-all-errors \
-    -H "X-Sync-Token: $SYNC_TOKEN" "$@" "$origin/api/admin/$path"
+    -H "X-Sync-Token: $SYNC_TOKEN" "$@" "$origin/api/admin/$path"); then
+    printf '::error::Archive recovery endpoint %s failed. Response: %s\n' "$path" "$response" >&2
+    return 1
+  fi
+  printf '%s' "$response"
 }
 
-coverage=$(curl --silent --show-error --fail --max-time 40 "$origin/api/dashboard")
+if ! coverage=$(curl --silent --show-error --fail --max-time 40 "$origin/api/dashboard"); then
+  echo "::error::Unable to read public archive coverage before backfill."
+  exit 1
+fi
 verified=$(jq -er '.coverage.verifiedDraws | numbers' <<< "$coverage")
 
 # Existing verified summary rows are enough to seed full-prize backfill.
