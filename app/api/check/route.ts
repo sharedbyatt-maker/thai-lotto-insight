@@ -30,7 +30,6 @@ export async function POST(request:Request){
     console.error("[ticket-check] Request failed.",{
       name:error instanceof Error?error.name:"UnknownError",
       message,
-      drawDate: (()=>{try{return typeof body!=="undefined"&&typeof body.date==="string"?body.date:null}catch{return null}})(),
     });
     return Response.json({status:"error",code:"TICKET_CHECK_TEMPORARILY_UNAVAILABLE",message:"Ticket checking is temporarily unavailable. Please try again shortly."},{status:503,headers:{"Cache-Control":"no-store"}});
   }
