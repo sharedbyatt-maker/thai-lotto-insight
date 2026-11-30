@@ -251,3 +251,33 @@ footer { overflow-wrap: anywhere; }
 @media (prefers-reduced-motion:reduce) {
  .home-glass-card,.stat-card,.nav-more-panel a { transition:none !important; }
 }
+
+
+/* Final checker-page polish: prioritize the action and keep navigation grouped. */
+.nav-more{margin-left:0!important}
+.nav-scroll{scrollbar-width:thin}
+.nav-primary-link,.nav-secondary-link,.nav-more>summary{min-height:2.75rem;display:inline-flex;align-items:center}
+.hero .section-eyebrow{display:inline-flex;align-items:center;min-height:1.8rem}
+.ticket-shell{max-width:100%}
+.ticket-shell .primary{min-height:3.25rem;padding-inline:1.5rem}
+.ticket-shell #date{min-height:3.25rem}
+@media(max-width:1023px){
+ .hero>div{gap:1.5rem}
+ .hero h1{font-size:clamp(2rem,5.5vw,3.5rem);line-height:1.12}
+}
+@media(max-width:767px){
+ .hero>div{display:flex;flex-direction:column;padding-top:1.25rem;padding-bottom:2rem}
+ .hero>div>form{order:-1;width:100%;border-radius:1.35rem}
+ .hero>div>div{order:1}
+ .hero h1{font-size:clamp(1.9rem,8vw,2.8rem);line-height:1.15}
+ .hero>div>div>p{font-size:1rem;line-height:1.7}
+ .hero>div>div>.grid{grid-template-columns:1fr}
+ .ticket-shell .primary{width:100%}
+ .ticket-shell>div:nth-of-type(2){align-items:center}
+}
+@media(max-width:440px){
+ .ticket-shell{padding:1rem!important}
+ .ticket-input{font-size:2rem!important;letter-spacing:.12em}
+ .public-header .nav-scroll{gap:.3rem!important}
+ .public-header .nav-primary-link,.public-header .nav-secondary-link{padding-inline:.75rem!important;font-size:.82rem}
+}
