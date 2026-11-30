@@ -21,12 +21,14 @@ export default function Home({data}: {data: Data}) {
 
     <section className="home-explore-head"><span>{c.toolsEyebrow}</span><h2>{c.toolsTitle}</h2><p>{c.toolsIntro}</p></section>
 
-    <section className="home-command-grid" aria-label="Explore ThaiLotto Insight">
+    <section className="home-command-grid home-core-tools" aria-label="Explore ThaiLotto Insight">
       <HomeCard href="/check" icon={TicketCheck} eyebrow={c.checkNow} title={c.checkTicket} text={c.checkBody} tone="emerald"><span className="ticket-digits">0 0 4 6 1 5</span></HomeCard>
-      <HomeCard href="/2-digit" icon={BrainCircuit} eyebrow={c.model} title={c.twoDigit} text={c.modelBody} tone="midnight"><div className="home-pick-row">{picks.length?picks.map(x=><b key={x.number}>{x.number}</b>):<span>{c.waiting}</span>}</div></HomeCard>
-      <HomeCard href="/statistics" icon={BarChart3} eyebrow={t("verifiedCoverage")} title={c.statistics} text={`${data?.drawCount??"—"} ${c.statisticsBody}`}/>
       <HomeCard href="/results" icon={Newspaper} eyebrow={c.officialUpdates} title={c.news} text={latest?formatCopy(c.newsReady,{date:latest.drawDate}):c.newsWaiting}><span className="home-update-time"><Clock3 size={14}/> {c.officialUpdates}</span></HomeCard>
-      <HomeCard href="/2-digit#why" icon={Sparkles} eyebrow={c.explainable} title={c.insight} text={c.insightBody} tone="gold"/>
+      <HomeCard href="/statistics" icon={BarChart3} eyebrow={t("verifiedCoverage")} title={c.statistics} text={`${data?.drawCount??"—"} ${c.statisticsBody}`}/>
+    </section>
+    <section className="home-secondary-tools" aria-label="Advanced tools">
+      <Link href="/2-digit">{c.twoDigit} <ArrowRight size={15}/></Link>
+      <Link href="/backtest">{c.method} · Backtesting <ArrowRight size={15}/></Link>
     </section>
 
     <section className="home-bottom-cta"><div><ShieldCheck size={26}/><span><small>{c.trust}</small><b>{c.trustLine}</b></span></div><Link href="/methodology">{c.method} <ArrowRight size={16}/></Link></section>
