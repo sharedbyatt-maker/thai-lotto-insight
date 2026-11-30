@@ -18,3 +18,38 @@ test("analysis is persisted by archive identity instead of recomputed on every r
 test("latest ticket checks are database-only and anonymous checks are rate limited",()=>{assert.match(read("lib/full-ticket-checker.ts"),/getLatestPersistedFullDraw/);assert.match(read("app/api/check/route.ts"),/getStoredFullDraw/);assert.doesNotMatch(read("app/api/check/route.ts"),/fetchOfficial/);assert.match(read("app/api/check/route.ts"),/consumeRateLimit/);assert.match(read("app/api/check/route.ts"),/Retry-After/)});
 test("sync and analysis jobs reject overlapping execution",()=>{for(const path of["app/api/admin/sync/route.ts","app/api/admin/analyze/route.ts"]){const source=read(path);assert.match(source,/acquireJobLock/);assert.match(source,/releaseJobLock/);assert.match(source,/status:409/)}});
 test("Phase 6B migration is additive and never touches prediction records",()=>{const sql=read("drizzle/0008_lowly_puppet_master.sql");assert.match(sql,/CREATE TABLE `v3_analysis_snapshots`/);assert.match(sql,/CREATE TABLE `v3_api_rate_limits`/);assert.match(sql,/CREATE TABLE `v3_job_locks`/);assert.doesNotMatch(sql,/(UPDATE|DELETE FROM|DROP TABLE).*v3_predictions/i)});
+
+test("D1 write optimization keeps historical recovery manual-only",()=>{
+  const workflow=read(".github/workflows/cloudflare-deploy.yml");
+  assert.ok(workflow.includes("recover_archive:"));
+  assert.ok(workflow.includes("default: false"));
+  assert.ok(!workflow.includes("AUTOMATIC_DEPLOY"));
+  assert.ok(!workflow.includes("RECOVER_ARCHIVE=true"));
+  assert.ok(workflow.includes('if [ "$RECOVER_ARCHIVE" = "true" ]'));
+});
+test("public rate limits use Cloudflare edge binding and never write counters to D1",()=>{
+  const source=read("lib/operational-guards.ts");
+  const limiter=source.slice(source.indexOf("export async function consumeRateLimit"),source.indexOf("export async function acquireJobLock"));
+  assert.ok(limiter.includes("RATE_LIMITER"));
+  assert.ok(limiter.includes("consumeLocalRateLimit"));
+  assert.ok(!limiter.includes("env.DB")&&!limiter.includes("v3_api_rate_limits"));
+  const config=read("scripts/configure-cloudflare.mjs");
+  assert.ok(config.includes("name:'RATE_LIMITER'"));
+  assert.ok(config.includes("simple:{limit:20,period:60}"));
+});
+test("unchanged scheduled polling and successful historical fetches do not create health rows",()=>{
+  const scheduled=read("lib/draw-day-sync.ts");
+  assert.ok(scheduled.includes("recordScheduledFailure"));
+  assert.ok(!scheduled.includes("recordScheduledCheck"));
+  assert.ok(!scheduled.includes("recordScheduledFailure(now,startedAt);"));
+  const importer=read("lib/importer.ts");
+  assert.ok(importer.includes('if(requestType==="latest")await db.insert(providerHealthEvents)'));
+  assert.ok(importer.includes("catch(error){\n    await db.insert(providerHealthEvents)"));
+});
+test("D1 write audit reads D1 metadata and does not persist its own telemetry",()=>{
+  const store=read("lib/full-prize-store.ts");
+  assert.ok(store.includes("meta?.rows_written"));
+  assert.ok(store.includes('logD1WriteAudit("persist_full_prize_draw"'));
+  const audit=read("lib/d1-write-audit.ts");
+  assert.ok(!audit.includes("env.DB")&&!audit.includes("INSERT INTO")&&!audit.includes("UPDATE ")&&!audit.includes("DELETE FROM"));
+});
