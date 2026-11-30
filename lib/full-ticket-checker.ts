@@ -12,7 +12,7 @@ const thaiDigits=(s:string)=>s.replace(/[๐-๙]/g,c=>String(THAI_DIGITS.indexO
 const isObject=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object";
 function deepFind(root:unknown,key:string):unknown{const seen=new Set<unknown>();const walk=(x:unknown):unknown=>{if(!isObject(x)||seen.has(x))return undefined;seen.add(x);if(Object.prototype.hasOwnProperty.call(x,key))return x[key];for(const v of Array.isArray(x)?x:Object.values(x)){const hit=walk(v);if(hit!==undefined)return hit}return undefined};return walk(root)}
 function values(v:unknown):string[]{const source=isObject(v)&&"number" in v?v.number:v;const list=Array.isArray(source)?source:typeof source==="string"?source.split(/[,\s]+/):source==null?[]:[source];return list.flatMap(x=>{const y=isObject(x)?(x.value??x.number??x.lottery_num):x;return y==null?[]:[thaiDigits(String(y).trim())]}).filter(Boolean)}
-function exactList(v:unknown,length:number,label:string):string[]{const out=values(v);for(const n of out)if(!new RegExp(`^\\d{${length}}$`).test(n))throw new Error(`${label} contains invalid ${length}-digit value`);return [...new Set(out)]}
+function exactList(v:unknown,length:number,label:string,preserveRepeats=false):string[]{const out=values(v);for(const n of out)if(!new RegExp(`^\\d{${length}}$`).test(n))throw new Error(`${label} contains invalid ${length}-digit value`);return preserveRepeats ? out : [...new Set(out)]}
 function one(v:unknown,length:number,label:string):string{const out=exactList(v,length,label);if(out.length!==1)throw new Error(`${label} must contain exactly one value`);return out[0]}
 function officialPayload(raw:unknown):unknown{if(!isObject(raw)||!isObject(raw.response))return raw;return isObject(raw.response.result)?raw.response.result:raw.response}
 function payloadDate(payload:unknown):unknown{if(!isObject(payload))return undefined;const direct=payload.date??payload.period_date;if(typeof direct==="string"||typeof direct==="number")return direct;const display=payload.displayDate;if(typeof display==="string"||typeof display==="number")return display;if(isObject(display)&&display.year!==undefined&&display.month!==undefined&&display.date!==undefined)return `${display.year}-${display.month}-${display.date}`;return undefined}
@@ -33,20 +33,23 @@ export async function normalizeFullGloResponse(raw:unknown,sourceUrl:string,requ
   const secondPrize=exactList(deepFind(payload,"second"),6,"second");
   const thirdPrize=exactList(deepFind(payload,"third"),6,"third");
   const fourthPrize=exactList(deepFind(payload,"fourth"),6,"fourth");
-  const fifthPrize=exactList(deepFind(payload,"fifth"),6,"fifth");
+  const fifthPrize=exactList(deepFind(payload,"fifth"),6,"fifth",drawDate==="2019-08-01");
   const draw = {drawDate,firstPrize,nearFirst,front3,last3,last2,secondPrize,thirdPrize,fourthPrize,fifthPrize,source:"Government Lottery Office (GLO)",sourceUrl,sourceHash:await digest(raw),verifiedAt:new Date().toISOString()};
   return {...draw,completeness:prizeCompleteness(draw)};
 }
 
 // GLO L6 prize structure: https://api.glo.or.th/url/oLWb6KhXklY2
 export function prizeCompleteness(draw: Omit<FullPrizeDraw, "completeness">): Completeness {
+  // The GLO prize sheet prints 354809 twice as two fifth-prize slots.
+  // https://myhora.com/lottery/files/load.aspx?id=25620801
+  const repeatedFifthPrize = draw.drawDate==="2019-08-01" && draw.fifthPrize.filter(number=>number==="354809").length===2;
   const counts = [
     [draw.nearFirst, 2, 6], [draw.front3, 2, 3], [draw.last3, 2, 3],
     [draw.secondPrize, 5, 6], [draw.thirdPrize, 10, 6],
-    [draw.fourthPrize, 50, 6], [draw.fifthPrize, 100, 6],
+    [draw.fourthPrize, 50, 6], [draw.fifthPrize, 100, 6, repeatedFifthPrize ? 99 : 100],
   ] as const;
   return /^\d{6}$/.test(draw.firstPrize) && /^\d{2}$/.test(draw.last2) &&
-    counts.every(([numbers, expected, digits]) => numbers.length === expected && new Set(numbers).size === expected &&
+    counts.every(([numbers, expected, digits, distinct=expected]) => numbers.length === expected && new Set(numbers).size === distinct &&
       numbers.every(number => number.length === digits && /^\d+$/.test(number)))
     ? "FULL_PRIZE_SET_VERIFIED" : "SUMMARY_VERIFIED";
 }
@@ -60,7 +63,7 @@ export function checkTicket(ticketValue:unknown,draw:FullPrizeDraw):TicketCheckR
   for(const n of draw.secondPrize)if(ticket===n)add("SECOND_PRIZE",n);
   for(const n of draw.thirdPrize)if(ticket===n)add("THIRD_PRIZE",n);
   for(const n of draw.fourthPrize)if(ticket===n)add("FOURTH_PRIZE",n);
-  for(const n of draw.fifthPrize)if(ticket===n)add("FIFTH_PRIZE",n);
+  if(draw.fifthPrize.includes(ticket))add("FIFTH_PRIZE",ticket);
   for(const n of draw.front3)if(ticket.slice(0,3)===n)add("FRONT_3",n);
   for(const n of draw.last3)if(ticket.slice(-3)===n)add("LAST_3",n);
   if(ticket.slice(-2)===draw.last2)add("LAST_2",draw.last2);
