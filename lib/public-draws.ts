@@ -3,6 +3,7 @@ import {getDb} from "../db";
 import {lotteryDraws, predictionRuns, predictions, syncRuns} from "../db/schema";
 import {MIN_HISTORY} from "./analytics";
 import {publicDataMetadata} from "./freshness";
+import {getPersistedFullDraw} from "./full-prize-store";
 
 const summary = {
   drawDate: lotteryDraws.drawDate,
@@ -40,6 +41,8 @@ export async function readPublicHome() {
     .orderBy(desc(lotteryDraws.drawDate)).limit(1);
   const drawCount = await db.$count(lotteryDraws, eq(lotteryDraws.validationStatus, "valid"));
   const recentDraws = await db.select(summary).from(lotteryDraws).where(eq(lotteryDraws.validationStatus, "valid")).orderBy(desc(lotteryDraws.drawDate)).limit(8);
+  const recentFullDraws = await Promise.all(recentDraws.map(draw => getPersistedFullDraw(draw.drawDate))); 
+  const latestFullDraw = recentFullDraws.find((draw): draw is NonNullable<typeof draw> => draw !== null) ?? null;
   const dataCutoff = latest?.drawDate ?? null;
   const dataMeta = publicDataMetadata({dataCutoff, lastSuccessfulSync: await lastSuccessfulSync()});
   const [run] = drawCount >= MIN_HISTORY
@@ -52,6 +55,8 @@ export async function readPublicHome() {
     status: drawStatus(dataCutoff, dataMeta.freshness.isStale),
     latest: latest ?? null,
     recentDraws,
+    recentFullDraws,
+    latestFullDraw,
     drawCount,
     lockedPrediction: picks.length ? {picks} : null,
     dataMeta,
