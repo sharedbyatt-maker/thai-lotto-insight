@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-origin=\${1:?Pass the deployed Worker origin}
-: "\${SYNC_TOKEN:?A deployment sync credential is required}"
+origin=${1:?Pass the deployed Worker origin}
+: "${SYNC_TOKEN:?A deployment sync credential is required}"
 
 call() {
   local path=$1 response status body attempt
@@ -13,10 +13,10 @@ call() {
       -H "X-Sync-Token: $SYNC_TOKEN" "$@" "$origin/api/admin/$path"); then
       :
     else
-      response=\${response:-$'\n__HTTP_STATUS__:000'}
+      response=${response:-$'\n__HTTP_STATUS__:000'}
     fi
-    status=\${response##*$'\n__HTTP_STATUS__:'}
-    body=\${response%$'\n__HTTP_STATUS__:'*}
+    status=${response##*$'\n__HTTP_STATUS__:'}
+    body=${response%$'\n__HTTP_STATUS__:'*}
     if [[ "$status" =~ ^2[0-9][0-9]$ ]]; then
       printf '%s' "$body"
       return 0
