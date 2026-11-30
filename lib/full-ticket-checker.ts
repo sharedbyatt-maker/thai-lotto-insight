@@ -85,17 +85,44 @@ export async function fetchOfficialFullDraw(date?:string):Promise<FullPrizeDraw>
   return normalizeFullGloResponse(raw,GLO_LATEST_API);
 }
 
+export class VerifiedDrawUnavailableError extends Error {
+  readonly code = "VERIFIED_DRAW_UNAVAILABLE";
+  constructor(date?: string) {
+    super(date ? "This draw is not in the verified result archive yet." : "No verified result has been stored yet.");
+    this.name = "VerifiedDrawUnavailableError";
+  }
+}
+
+/** Prefer a matching full snapshot; safely fall back to the verified summary. */
+export function selectStoredDraw(snapshot: FullPrizeDraw | null, summary: FullPrizeDraw | null): FullPrizeDraw | null {
+  if (!snapshot) return summary;
+  if (!summary) return snapshot;
+  const matchesSummary = snapshot.drawDate === summary.drawDate &&
+    snapshot.firstPrize === summary.firstPrize && snapshot.last2 === summary.last2 &&
+    snapshot.front3.length === 2 && snapshot.last3.length === 2;
+  return matchesSummary ? snapshot : summary;
+}
+
 /** Public reads are database-only. Official network access belongs to sync. */
 export async function getStoredFullDraw(date?: string): Promise<FullPrizeDraw> {
   const store = await import("./full-prize-store");
   const normalized = date ? normalizeDrawDate(date) : undefined;
   const summary = await store.getStoredDrawSummary(normalized);
-  const snapshot = normalized || summary
-    ? await store.getPersistedFullDraw(normalized ?? summary!.drawDate)
-    : await store.getLatestPersistedFullDraw();
-  const draw = snapshot && (!summary || snapshot.completeness === "FULL_PRIZE_SET_VERIFIED" ||
-    (snapshot.firstPrize === summary.firstPrize && snapshot.last2 === summary.last2 &&
-      snapshot.front3.length === 2 && snapshot.last3.length === 2)) ? snapshot : summary;
-  if (!draw) throw new Error(date ? "This draw is not in the verified result archive yet." : "No verified result has been stored yet.");
+  let snapshot: FullPrizeDraw | null = null;
+  try {
+    snapshot = normalized
+      ? await store.getPersistedFullDraw(normalized)
+      : summary
+        ? await store.getPersistedFullDraw(summary.drawDate)
+        : await store.getLatestPersistedFullDraw();
+  } catch (error) {
+    // A broken/missing extended-prize snapshot must not block safe summary checks.
+    console.error("[ticket-checker] Full-prize snapshot read failed; using verified summary when available.", {
+      drawDate: normalized ?? summary?.drawDate ?? null,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+  const draw = selectStoredDraw(snapshot, summary);
+  if (!draw) throw new VerifiedDrawUnavailableError(normalized);
   return draw;
 }
