@@ -61,32 +61,12 @@ jobs:
           test -n "$origin"
           build=$(curl --fail --silent --show-error --retry 4 --max-time 20 "$origin/api/build")
           jq -e --arg sha "$GITHUB_SHA" '.commitSha == $sha' <<< "$build" >/dev/null
-          if [ "$AUTOMATIC_DEPLOY" = "true" ]; then
-            analysis_secret=$(node scripts/cloudflare-analysis-token.mjs)
-            echo "::add-mask::$analysis_secret"
-            printf '%s\n' "$analysis_secret" | npx wrangler secret put ANALYSIS_TOKEN --config "$config"
-            archive=$(curl --fail --silent --show-error --retry 4 --max-time 20 "$origin/api/results")
-            if jq -e '.count < 100' >/dev/null <<< "$archive"; then
-              RECOVER_ARCHIVE=true
-            else
-              coverage=$(curl --fail --silent --show-error --retry 3 --max-time 30 "$origin/api/dashboard")
-              if jq -e '.coverage | .fullPrizeDraws < .verifiedDraws' >/dev/null <<< "$coverage"; then
-                RECOVER_ARCHIVE=true
-              fi
-            fi
+          # Automatic source deployments must never launch a bulk archive backfill.
+          # D1 free-tier write quotas can be consumed by historical restoration; run
+          # that operation only through an explicitly requested workflow_dispatch.
+          if [ "$AUTOMATIC_DEPLOY" != "true" ] && { [ "$SEED_LATEST" = "true" ] || [ "$RECOVER_ARCHIVE" = "true" ]; }; then
             latest=$(curl --fail --silent --show-error --retry 3 --max-time 30 "$origin/api/home")
-            if jq -e '.latestFullDraw.completeness != "FULL_PRIZE_SET_VERIFIED"' >/dev/null <<< "$latest"; then
-              RECOVER_ARCHIVE=true
-            fi
             latest_date=$(jq -er '.latestFullDraw.drawDate // .latest.drawDate // empty' <<< "$latest" || true)
-            if [ -z "$latest_date" ]; then
-              RECOVER_ARCHIVE=true
-            else
-              check=$(curl --silent --show-error --connect-timeout 10 --max-time 30 -X POST -H "content-type: application/json" -d "$(jq -nc --arg date "$latest_date" '{ticket:"000000",date:$date}')" "$origin/api/check")
-              if ! jq -e --arg date "$latest_date" '.status == "ok" and .result.drawDate == $date' >/dev/null <<< "$check"; then
-                RECOVER_ARCHIVE=true
-              fi
-            fi
           fi
           if [ "$SEED_LATEST" != "true" ] && [ "$RECOVER_ARCHIVE" != "true" ]; then exit 0; fi
           secrets=$(npx wrangler secret list --format json --config "$config")
