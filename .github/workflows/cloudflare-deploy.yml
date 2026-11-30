@@ -81,6 +81,16 @@ jobs:
           fi
       - run: npm ci
       - run: npm run build
+      - name: Package verified analysis for this archive
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/deploy-analysis-archive.json"
+          if curl --fail --silent --show-error --retry 2 --max-time 20 -H "Cache-Control: no-cache" \
+            "https://thai-lotto-insight.sharedbyatt.workers.dev/api/results?verify=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" -o "$archive" &&
+            jq -e '.count >= 100' "$archive" >/dev/null; then
+            node scripts/compute-draw-analysis.mjs "$archive" "$RUNNER_TEMP/deploy-analysis.json"
+            jq -c '{inputHash,algorithmVersion,publicAnalysis}' "$RUNNER_TEMP/deploy-analysis.json" > dist/client/_prepared-analysis.json
+          fi
       - run: |
           node scripts/configure-cloudflare.mjs
           if [ "$ENABLE_CRON" != "true" ]; then

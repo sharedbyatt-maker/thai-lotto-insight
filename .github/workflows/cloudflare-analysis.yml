@@ -43,7 +43,11 @@ jobs:
           node scripts/compute-draw-analysis.mjs "$RUNNER_TEMP/archive.json" "$RUNNER_TEMP/analysis.json"
           credential=$(node scripts/cloudflare-analysis-token.mjs)
           echo "::add-mask::$credential"
-          curl --fail-with-body --silent --show-error --max-time 60 --retry 4 --retry-delay 5 --retry-max-time 90 \
+          response="$RUNNER_TEMP/analysis-response.json"
+          if ! curl --fail-with-body --silent --show-error --max-time 60 --retry 2 --retry-delay 5 --retry-max-time 60 \
             -H "Authorization: Bearer $credential" -H 'Content-Type: application/json' \
-            --data-binary "@$RUNNER_TEMP/analysis.json" "$ORIGIN/api/admin/analyze" |
-            jq -ce 'select(.status == "ready")'
+            --data-binary "@$RUNNER_TEMP/analysis.json" "$ORIGIN/api/admin/analyze" -o "$response"; then
+            jq -c '{status,message}' "$response" >&2 || true
+            exit 1
+          fi
+          jq -ce 'select(.status == "ready")' "$response"

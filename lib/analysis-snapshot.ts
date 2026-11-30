@@ -1,7 +1,23 @@
 import {env} from "cloudflare:workers";
-import {analysisEngineVersion, analysisInputHash, analysisSnapshotKey, computePublicAnalysis, type VerifiedResult} from "./prepare-analysis";
+import {ANALYSIS_ALGORITHM_VERSION, analysisEngineVersion, analysisInputHash, analysisSnapshotKey, computePublicAnalysis, type VerifiedResult} from "./prepare-analysis";
 
 type Snapshot = ReturnType<typeof computePublicAnalysis>;
+
+// The deployment can carry a read-only snapshot from the verified public archive.
+async function readDeploymentSnapshot(inputHash: string): Promise<Snapshot | null> {
+  if (!env.ASSETS) return null;
+  try {
+    const response = await env.ASSETS.fetch(new Request("https://assets.internal/_prepared-analysis.json"));
+    if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) return null;
+    const source = await response.json() as {
+      inputHash: string; algorithmVersion: string; publicAnalysis: Snapshot;
+    };
+    return source.inputHash === inputHash && source.algorithmVersion === ANALYSIS_ALGORITHM_VERSION
+      ? source.publicAnalysis : null;
+  } catch {
+    return null;
+  }
+}
 
 export function analysisSnapshotWrite(cutoff: string, inputHash: string, snapshot: Snapshot) {
   return env.DB.prepare(`
@@ -18,7 +34,9 @@ export async function getAnalysisSnapshot(draws: VerifiedResult[], inputHash?: s
     "SELECT payload FROM v3_analysis_snapshots WHERE kind=? AND data_cutoff=? LIMIT 1",
   ).bind(analysisSnapshotKey(hash),cutoff).first<{payload:string}>();
   if (row) return JSON.parse(row.payload) as Snapshot;
-  if (env.THAI_LOTTO_DIRECT_CLOUDFLARE === "true" || process.env.THAI_LOTTO_DIRECT_CLOUDFLARE === "true") return null;
+  if (env.THAI_LOTTO_DIRECT_CLOUDFLARE === "true" || process.env.THAI_LOTTO_DIRECT_CLOUDFLARE === "true") {
+    return readDeploymentSnapshot(hash);
+  }
   const computed = computePublicAnalysis(draws);
   await analysisSnapshotWrite(cutoff,hash,computed).run();
   return computed;

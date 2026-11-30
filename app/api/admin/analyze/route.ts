@@ -11,9 +11,10 @@ export async function POST(request: Request) {
   const isPrepared = request.headers.get("content-type")?.split(";")[0] === "application/json";
   const isRunner = isPrepared && isAdminAuthorized(request,null,{SYNC_TOKEN:env.ANALYSIS_TOKEN??process.env.ANALYSIS_TOKEN});
   if (!isRunner && !await requireAdminApi(request)) return unauthorized();
-  const owner = await acquireJobLock("analysis");
-  if (!owner) return Response.json({status:"busy",message:"Analysis is already running"},{status:409});
+  let owner: string | null = null;
   try {
+    owner = await acquireJobLock("analysis");
+    if (!owner) return Response.json({status:"busy",message:"Analysis is already running"},{status:409});
     let prepared: PreparedAnalysis | undefined;
     if (isPrepared) {
       const body = await request.text();
@@ -33,6 +34,8 @@ export async function POST(request: Request) {
   } catch (error) {
     return Response.json({status:"failed",message:error instanceof Error?error.message:"Analysis failed"},{status:500});
   } finally {
-    await releaseJobLock("analysis",owner);
+    if (owner) await releaseJobLock("analysis",owner).catch(error => {
+      console.error("Unable to release analysis job lock",error instanceof Error ? error.message : "unknown error");
+    });
   }
 }
