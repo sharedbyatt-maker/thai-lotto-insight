@@ -28,6 +28,5 @@ for ((batch=1; batch<=240; batch++)); do
 done
 test "$processed" -eq 0
 
-call analyze -X POST | jq -ce '{status, sampleSize, predictionTarget} | select(.status == "ready")'
 coverage=$(curl --silent --show-error --fail --max-time 40 "$origin/api/dashboard")
 jq -ce '.coverage | select(.verifiedDraws >= 100)' <<< "$coverage"

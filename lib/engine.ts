@@ -2,26 +2,29 @@ import { bangkokDate, nextDrawDate } from "./draw-calendar";
 import {and,desc,eq,sql} from "drizzle-orm";
 import {env} from "cloudflare:workers";
 import {getDb} from "../db";
-import {backtestResults,backtestRuns,engineVersions,lotteryDraws,mlRuns,numberStatistics,optimizerRuns,predictionResults,predictionRuns,predictions} from "../db/schema";
-import {analyzeNumbers,Draw,MIN_HISTORY,walkForwardBacktest} from "./analytics";
-import {backtestStatisticalReport,selectWeights} from "./optimizer";
+import {backtestResults,backtestRuns,engineVersions,lotteryDraws,mlRuns,optimizerRuns,predictionResults,predictionRuns,predictions} from "../db/schema";
+import {analyzeNumbers,Draw,MIN_HISTORY} from "./analytics";
+import {backtestStatisticalReport} from "./optimizer";
+import {analysisInputHash, prepareAnalysis, type PreparedAnalysis} from "./prepare-analysis";
+import {saveAnalysisSnapshot} from "./analysis-snapshot";
 
 export const ML_MINIMUM_DRAWS=500;
 function range(draws:Draw[],idx:number[]){return idx.length?`${draws[idx[0]].drawDate}..${draws[idx.at(-1)!].drawDate}`:"none"}
 
-export async function runAnalysisPipeline(){
-  const db=getDb(),rows=await db.select().from(lotteryDraws).where(eq(lotteryDraws.validationStatus,"valid")).orderBy(lotteryDraws.drawDate),draws=rows.map(x=>({drawDate:x.drawDate,last2:x.last2}));
+export async function runAnalysisPipeline(prepared?:PreparedAnalysis){
+  const db=getDb(),rows=await db.select().from(lotteryDraws).where(eq(lotteryDraws.validationStatus,"valid")).orderBy(lotteryDraws.drawDate),draws=rows.map(({drawDate,last2,firstPrize})=>({drawDate,last2,firstPrize}));
   if(draws.length<MIN_HISTORY)return{status:"insufficient_data",sampleSize:draws.length,minimum:MIN_HISTORY};
-  const now=new Date().toISOString(),selected=selectWeights(draws),version=`v3.1-stat-${rows.at(-1)!.drawDate}-n${rows.length}`;
+  if (!prepared && process.env.THAI_LOTTO_DIRECT_CLOUDFLARE==="true") return {status:"queued",sampleSize:draws.length};
+  if (prepared && prepared.inputHash!==await analysisInputHash(draws)) return {status:"input_changed",sampleSize:draws.length};
+  const {selected, stats, backtest:bt, publicAnalysis} = prepared ?? await prepareAnalysis(draws);
+  const now=new Date().toISOString(),version=`v3.1-stat-${rows.at(-1)!.drawDate}-n${rows.length}`;
   await db.update(engineVersions).set({active:false}).where(eq(engineVersions.active,true));
   let engine=(await db.select().from(engineVersions).where(eq(engineVersions.version,version)).limit(1))[0];
   if(!engine)[engine]=await db.insert(engineVersions).values({version,parameters:JSON.stringify(selected.weights),description:"Chronological train/validation selection with one locked-test evaluation",active:true,createdAt:now}).returning();
   else await db.update(engineVersions).set({active:true,parameters:JSON.stringify(selected.weights)}).where(eq(engineVersions.id,engine.id));
   const existingOpt=(await db.select().from(optimizerRuns).where(eq(optimizerRuns.engineVersionId,engine.id)).limit(1))[0];
   if(!existingOpt)await db.insert(optimizerRuns).values({engineVersionId:engine.id,weights:JSON.stringify(selected.weights),trainRange:range(draws,selected.split.train),trainCount:selected.train.sampleSize,validationRange:range(draws,selected.split.validation),validationCount:selected.validation.sampleSize,lockedTestRange:range(draws,selected.split.lockedTest),lockedTestCount:selected.lockedTest.sampleSize,trainMetrics:JSON.stringify(selected.train),validationMetrics:JSON.stringify(selected.validation),lockedTestMetrics:JSON.stringify(selected.lockedTest),createdAt:now});
-  const stats=analyzeNumbers(draws,selected.weights);
-  for(let i=0;i<stats.length;i+=25)for(const x of stats.slice(i,i+25))await db.insert(numberStatistics).values({number:x.number,period:"all",appearances:x.appearances,recentAppearances:x.recentAppearances,lastSeenDrawsAgo:x.lastSeenDrawsAgo,averageGap:x.averageGap,gapPercentile:x.gapPercentile,recentFrequencyScore:x.componentScores.recentFrequency,longTermFrequencyScore:x.componentScores.longTermFrequency,gapScore:x.componentScores.gap,pairScore:x.componentScores.pair,positionScore:x.componentScores.position,momentumScore:x.componentScores.momentum,finalScore:x.score,sampleSize:x.sampleSize,updatedAt:now}).onConflictDoUpdate({target:[numberStatistics.number,numberStatistics.period],set:{appearances:x.appearances,recentAppearances:x.recentAppearances,lastSeenDrawsAgo:x.lastSeenDrawsAgo,averageGap:x.averageGap,gapPercentile:x.gapPercentile,recentFrequencyScore:x.componentScores.recentFrequency,longTermFrequencyScore:x.componentScores.longTermFrequency,gapScore:x.componentScores.gap,pairScore:x.componentScores.pair,positionScore:x.componentScores.position,momentumScore:x.componentScores.momentum,finalScore:x.score,sampleSize:x.sampleSize,updatedAt:now}});
-  const bt=walkForwardBacktest(draws,MIN_HISTORY);
+  await saveNumberStatistics(stats,now);
   let backtest=(await db.select().from(backtestRuns).where(and(eq(backtestRuns.engineVersionId,engine.id),eq(backtestRuns.endDate,bt.endDate??""))).limit(1))[0];
   if(!backtest&&bt.sampleSize)[backtest]=await db.insert(backtestRuns).values({engineVersionId:engine.id,startDate:bt.startDate!,endDate:bt.endDate!,sampleSize:bt.sampleSize,top1Rate:bt.top1.rate,top3Rate:bt.top3.rate,top5Rate:bt.top5.rate,top10Rate:bt.top10.rate,splitMetadata:JSON.stringify({...backtestStatisticalReport(bt), model: "fixed_default_weights"}),createdAt:now}).returning();
   else if(backtest)await db.update(backtestRuns).set({splitMetadata:JSON.stringify({...backtestStatisticalReport(bt), model: "fixed_default_weights"})}).where(eq(backtestRuns.id,backtest.id));
@@ -35,6 +38,7 @@ export async function runAnalysisPipeline(){
       parameters: JSON.stringify(selected.weights), dataCutoff: rows.at(-1)!.drawDate, now, stats});
 
   }
+  await saveAnalysisSnapshot(draws,publicAnalysis);
   return{status:"ready",sampleSize:draws.length,engineVersion:version,weights:selected.weights,backtest:bt,train:selected.train,validation:selected.validation,lockedTest:selected.lockedTest,predictionTarget:target};
 }
 
@@ -81,4 +85,30 @@ export async function publishLockedPrediction(input: {
         AND NOT EXISTS(SELECT 1 FROM v3_lottery_draws WHERE draw_date=? AND validation_status='valid')
     `).bind(now,target,target),
   ]);
+}
+
+
+async function saveNumberStatistics(stats:ReturnType<typeof analyzeNumbers>, now:string) {
+  await env.DB.prepare(`
+    INSERT INTO v3_number_statistics (
+      number,period,appearances,recent_appearances,last_seen_draws_ago,average_gap,gap_percentile,
+      recent_frequency_score,long_term_frequency_score,gap_score,pair_score,position_score,momentum_score,
+      final_score,sample_size,updated_at
+    )
+    SELECT json_extract(value,'$.number'),'all',json_extract(value,'$.appearances'),
+      json_extract(value,'$.recentAppearances'),json_extract(value,'$.lastSeenDrawsAgo'),
+      json_extract(value,'$.averageGap'),json_extract(value,'$.gapPercentile'),
+      json_extract(value,'$.componentScores.recentFrequency'),json_extract(value,'$.componentScores.longTermFrequency'),
+      json_extract(value,'$.componentScores.gap'),json_extract(value,'$.componentScores.pair'),
+      json_extract(value,'$.componentScores.position'),json_extract(value,'$.componentScores.momentum'),
+      json_extract(value,'$.score'),json_extract(value,'$.sampleSize'),?
+    FROM json_each(?) WHERE true
+    ON CONFLICT(number,period) DO UPDATE SET
+      appearances=excluded.appearances,recent_appearances=excluded.recent_appearances,
+      last_seen_draws_ago=excluded.last_seen_draws_ago,average_gap=excluded.average_gap,
+      gap_percentile=excluded.gap_percentile,recent_frequency_score=excluded.recent_frequency_score,
+      long_term_frequency_score=excluded.long_term_frequency_score,gap_score=excluded.gap_score,
+      pair_score=excluded.pair_score,position_score=excluded.position_score,momentum_score=excluded.momentum_score,
+      final_score=excluded.final_score,sample_size=excluded.sample_size,updated_at=excluded.updated_at
+  `).bind(now,JSON.stringify(stats)).run();
 }
