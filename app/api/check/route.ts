@@ -1,4 +1,4 @@
-import {checkTicket,getStoredFullDraw,normalizeTicket} from "../../../lib/full-ticket-checker";
+import {checkTicket,getStoredFullDraw,normalizeTicket,VerifiedDrawUnavailableError} from "../../../lib/full-ticket-checker";
 import {consumeRateLimit} from "../../../lib/operational-guards";
 import {validateRequestBody} from "../../../lib/http-security";
 
@@ -22,7 +22,16 @@ export async function POST(request:Request){
     return Response.json({status:"ok",result,draw:{drawDate:draw.drawDate,completeness:draw.completeness,source:draw.source,sourceUrl:draw.sourceUrl,verifiedAt:draw.verifiedAt,servedFrom:"verified_database"}});
   }catch(error){
     const message=error instanceof Error?error.message:"Ticket check failed";
+    if(error instanceof VerifiedDrawUnavailableError){
+      return Response.json({status:"error",code:error.code,message},{status:404,headers:{"Cache-Control":"no-store"}});
+    }
     const invalid=/exactly 6 digits|Unsupported draw date|Invalid draw date/.test(message);
-    return Response.json({status:"error",message:invalid?message:"Verified result data is not available in the archive yet."},{status:invalid?400:404});
+    if(invalid)return Response.json({status:"error",code:"INVALID_TICKET_OR_DATE",message},{status:400});
+    console.error("[ticket-check] Request failed.",{
+      name:error instanceof Error?error.name:"UnknownError",
+      message,
+      drawDate: (()=>{try{return typeof body!=="undefined"&&typeof body.date==="string"?body.date:null}catch{return null}})(),
+    });
+    return Response.json({status:"error",code:"TICKET_CHECK_TEMPORARILY_UNAVAILABLE",message:"Ticket checking is temporarily unavailable. Please try again shortly."},{status:503,headers:{"Cache-Control":"no-store"}});
   }
 }
