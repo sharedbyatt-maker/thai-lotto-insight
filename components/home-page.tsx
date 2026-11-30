@@ -8,7 +8,7 @@ import {useLanguage} from "./language-provider";
 import {formatCopy,phase6dCopy} from "../lib/phase6d-copy";
 import type {readPublicHome} from "../lib/public-draws";
 
-type Data = Awaited<ReturnType<typeof readPublicHome>> | {status: "source_error"; latest?: never; recentDraws?: never; drawCount?: never; lockedPrediction?: never; dataMeta?: never};
+type Data = Awaited<ReturnType<typeof readPublicHome>> | {status: "source_error"; latest?: never; recentDraws?: never; latestFullDraw?: never; recentFullDraws?: never; drawCount?: never; lockedPrediction?: never; dataMeta?: never};
 
 export default function Home({data}: {data: Data}) {
   const {t, language} = useLanguage(), c = phase6dCopy[language];
