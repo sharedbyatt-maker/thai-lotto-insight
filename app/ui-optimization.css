@@ -201,6 +201,7 @@ footer { overflow-wrap: anywhere; }
   .home-glass-card, .home-glass-card:nth-child(1), .home-glass-card:nth-child(2) { min-height: 10.5rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-  .home-orb, .floating-proof, .home-sticky-cta { animation: none !important; }
+  html { scroll-behavior: auto !important; }
+  .home-orb, .floating-proof, .home-sticky-cta, .loading-grid i, .home-skeleton i, .prediction-loading { animation: none !important; }
+  .latest-draw-glass, .home-glass-card, .home-primary, .home-secondary, .home-sticky-cta a, .primary, .secondary, .ghost-button, .archive-row, .stat-card, .score-row { transition: none !important; }
 }
