@@ -1,6 +1,7 @@
 import{env}from"cloudflare:workers";
 import {prizeCompleteness,type FullPrizeDraw,type PrizeCategory} from "./full-ticket-checker";
 import {GLO_LATEST_API,GLO_RESOURCE_ID} from "./providers";
+import {logD1WriteAudit} from "./d1-write-audit";
 
 const db=()=>env.DB;
 type Entry={category:PrizeCategory;number:string;position:number};
@@ -76,7 +77,9 @@ export async function persistFullPrizeDraw(draw: FullPrizeDraw, database = db())
     statements.push(database.prepare("DELETE FROM v3_analysis_snapshots WHERE changes()>0 AND data_cutoff>=?").bind(draw.drawDate));
   }
   // D1 commits the batch as one transaction, including on retries of older snapshots.
-  const results = await database.batch<{meta?: {changes?: number}}>(statements);
+  const results = await database.batch<{meta?: {changes?: number;rows_written?: number}}>(statements);
+  const rowsWritten = results.reduce((total,result)=>total+(result.meta?.rows_written??0),0);
+  logD1WriteAudit("persist_full_prize_draw",rowsWritten,{drawDate:draw.drawDate,completeness});
   return {
     changed: results.some(result => (result.meta?.changes ?? 0) > 0),
     summaryChanged: hasSummary && (results[summaryIndex]?.meta?.changes ?? 0) > 0,
@@ -106,12 +109,20 @@ export async function seedFullPrizeBackfill(): Promise<number> {
         AND f.is_active=1 AND f.completeness='FULL_PRIZE_SET_VERIFIED'
     )
   `).run<{meta?:{changes?:number}}>();
-  return result.meta?.changes ?? 0;
+  const inserted = result.meta?.changes ?? 0;
+  logD1WriteAudit("seed_full_prize_backfill",result.meta?.rows_written??inserted);
+  return inserted;
 }
 
 export async function nextBackfillDates(limit=5,maxAttempts=4):Promise<string[]>{const safe=Math.max(1,Math.min(20,Math.floor(limit)||5)),raw:unknown=await db().prepare("SELECT draw_date FROM v3_full_prize_backfill WHERE attempts<? AND status IN ('pending','failed') ORDER BY draw_date LIMIT ?").bind(maxAttempts,safe).all();return resultRows<DrawDateRow>(raw).map((r:DrawDateRow)=>r.draw_date)}
 
-export async function markBackfillAttempt(drawDate:string,error?:unknown,draw?:FullPrizeDraw):Promise<void>{const now=new Date().toISOString();if(draw){await db().prepare("UPDATE v3_full_prize_backfill SET status='completed',attempts=attempts+1,last_error=NULL,last_attempt_at=?,completed_at=?,source_hash=?,completeness=? WHERE draw_date=?").bind(now,now,draw.sourceHash,draw.completeness,drawDate).run();return}const message=error instanceof Error?error.message:String(error??"Unknown backfill error");await db().prepare("UPDATE v3_full_prize_backfill SET status='failed',attempts=attempts+1,last_error=?,last_attempt_at=? WHERE draw_date=?").bind(message.slice(0,500),now,drawDate).run()}
+export async function markBackfillAttempt(drawDate:string,error?:unknown,draw?:FullPrizeDraw):Promise<void>{
+  const now=new Date().toISOString();
+  const result=draw
+    ? await db().prepare("UPDATE v3_full_prize_backfill SET status='completed',attempts=attempts+1,last_error=NULL,last_attempt_at=?,completed_at=?,source_hash=?,completeness=? WHERE draw_date=? AND (status<>'completed' OR source_hash IS NOT ? OR completeness IS NOT ?)").bind(now,now,draw.sourceHash,draw.completeness,drawDate,draw.sourceHash,draw.completeness).run<{meta?:{rows_written?:number}}>
+    : await db().prepare("UPDATE v3_full_prize_backfill SET status='failed',attempts=attempts+1,last_error=?,last_attempt_at=? WHERE draw_date=? AND (status<>'failed' OR last_error IS NOT ?)").bind((error instanceof Error?error.message:String(error??"Unknown backfill error")).slice(0,500),now,drawDate,(error instanceof Error?error.message:String(error??"Unknown backfill error")).slice(0,500)).run<{meta?:{rows_written?:number}}>();
+  logD1WriteAudit("mark_full_prize_backfill",result.meta?.rows_written??0,{drawDate});
+}
 
 export async function getFullPrizeBackfillStatus(){const raw:unknown=await db().prepare("SELECT draw_date,status,attempts,last_error,completeness FROM v3_full_prize_backfill ORDER BY draw_date").all(),items=resultRows<BackfillRow>(raw),counts:Record<string,number>={};let full=0,summary=0;for(const row of items){counts[row.status]=(counts[row.status]??0)+1;if(row.completeness==="FULL_PRIZE_SET_VERIFIED")full++;if(row.completeness==="SUMMARY_VERIFIED")summary++}return{total:items.length,counts,full,summary,recentFailures:items.filter((r:BackfillRow)=>r.status==="failed").slice(-10).map((r:BackfillRow)=>({drawDate:r.draw_date,attempts:r.attempts,lastError:r.last_error,completeness:r.completeness}))}}
 
