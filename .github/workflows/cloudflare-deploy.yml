@@ -73,6 +73,10 @@ jobs:
                 RECOVER_ARCHIVE=true
               fi
             fi
+            latest=$(curl --fail --silent --show-error --retry 3 --max-time 30 "$origin/api/home")
+            if jq -e '.latestFullDraw.completeness != "FULL_PRIZE_SET_VERIFIED"' >/dev/null <<< "$latest"; then
+              RECOVER_ARCHIVE=true
+            fi
           fi
           if [ "$SEED_LATEST" != "true" ] && [ "$RECOVER_ARCHIVE" != "true" ]; then exit 0; fi
           secrets=$(npx wrangler secret list --format json --config "$config")

@@ -23,10 +23,15 @@ test "$remaining" -eq 0
 for ((batch=1; batch<=240; batch++)); do
   result=$(call full-prize-backfill --data 'limit=5')
   jq -ce '.run | {processed, completed, failed, full, summary}' <<< "$result"
+  failed=$(jq -er '.run.failed | numbers' <<< "$result")
+  if (( failed > 0 )); then
+    echo "::error::Full-prize backfill reported $failed failed draw(s); archive recovery is not complete."
+    exit 1
+  fi
   processed=$(jq -er '.run.processed | numbers' <<< "$result")
   if (( processed == 0 )); then break; fi
 done
 test "$processed" -eq 0
 
 coverage=$(curl --silent --show-error --fail --max-time 40 "$origin/api/dashboard")
-jq -ce '.coverage | select(.verifiedDraws >= 100)' <<< "$coverage"
+jq -ce '.coverage | select(.verifiedDraws >= 100 and .fullPrizeDraws == .verifiedDraws)' <<< "$coverage"

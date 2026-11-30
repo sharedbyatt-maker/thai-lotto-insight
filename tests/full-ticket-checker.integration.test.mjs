@@ -21,3 +21,19 @@ test("missing prizes never rule out a win, even for a legacy stored full label",
     assert.equal(checker.checkTicket("400001",legacy).isWinner,true);
   } finally {await loader.close()}
 });
+
+
+test("stored checker prefers a matching full archive and safely falls back to verified summary",async()=>{
+  const loader=await createLoader();
+  try {
+    const m=await loader.load("/lib/full-ticket-checker.ts");
+    const full=await m.normalizeFullGloResponse(fixture(),"https://www.glo.or.th/test");
+    const summary={...full,nearFirst:[],secondPrize:[],thirdPrize:[],fourthPrize:[],fifthPrize:[],completeness:"SUMMARY_VERIFIED"};
+    assert.equal(m.selectStoredDraw(full,summary),full);
+    assert.equal(m.selectStoredDraw(null,summary),summary);
+    assert.equal(m.selectStoredDraw({...full,firstPrize:"999999"},summary),summary);
+    assert.equal(m.selectStoredDraw(null,null),null);
+    assert.equal(m.checkTicket("417212",m.selectStoredDraw(null,summary)).isWinner,true);
+    assert.equal(m.checkTicket("888888",m.selectStoredDraw(null,summary)).isWinner,null);
+  } finally {await loader.close()}
+});
