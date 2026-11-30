@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {Alert,AppState} from 'react-native';
 import {ActivityIndicator,FlatList,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
@@ -17,8 +17,9 @@ function Main(){
  async function refreshSaved(){try{setSaved(await loadSavedTickets());setStorageError('')}catch{setStorageError('ဒီဖုန်းထဲက လက်မှတ်စာရင်းကို ဖတ်မရသေးပါ။')}}
  async function fetchResults(){try{setData(await loadResults());setLoadError('')}catch{setLoadError('ရလဒ် ရယူလို့မရသေးပါ။ ပြန်စမ်းကြည့်ပါ။')}finally{setLoading(false)}}
  useEffect(()=>{void Promise.resolve().then(()=>{void fetchResults();void refreshSaved()})},[]);
- useEffect(()=>{if(tab==='tickets')void checkSaved()},[tab]);
- useEffect(()=>{const sub=AppState.addEventListener('change',state=>{if(state==='active'&&tab==='tickets')void checkSaved()});return()=>sub.remove()},[tab]);
+ const checkSavedRef=useRef(checkSaved);checkSavedRef.current=checkSaved;
+ useEffect(()=>{if(tab==='tickets')void checkSavedRef.current()},[tab]);
+ useEffect(()=>{const sub=AppState.addEventListener('change',state=>{if(state==='active'&&tab==='tickets')void checkSavedRef.current()});return()=>sub.remove()},[tab]);
  async function save(){if(!/^\d{6}$/.test(ticket)||(date&&!/^\d{4}-\d{2}-\d{2}$/.test(date))){setCheckError('ထီနံပါတ် ၆ လုံးနဲ့ ရက်စွဲကို YYYY-MM-DD ပုံစံ ထည့်ပါ။');return}try{setSaved(await addSavedTicket({ticketNumber:ticket,drawDate:date||undefined}));setCheckError('ဒီဖုန်းထဲမှာ သိမ်းပြီးပါပြီ။')}catch{setCheckError('လက်မှတ် သိမ်းမရသေးပါ။')}}
  async function checkSaved(){if(checkingSaved||!saved.length)return;setCheckingSaved(true);try{const current=await loadSavedTickets();const payload=await checkSavedTickets(current.map(x=>({id:x.id,ticket:x.ticketNumber,date:x.drawDate})));const updates=payload.results.flatMap(x=>{if(!x.result)return[];const status=x.result.isWinner===true?'winner':x.result.isWinner===false?'no_win':'incomplete';return[{id:x.id,result:{drawDate:x.result.drawDate,status,matchedPrizes:x.result.matchedPrizes.map(p=>p.category),checkedAt:new Date().toISOString()},...(status==='winner'?{notifiedDrawDate:x.result.drawDate}:{})}] as const});const updated=await updateSavedTickets(updates as Parameters<typeof updateSavedTickets>[0]);setSaved(updated);const newWins=updates.filter(x=>x.result.status==='winner'&&current.find(y=>y.id===x.id)?.notifiedDrawDate!==x.result.drawDate);if(newWins.length)Alert.alert('ThaiLotto Insight',`သိမ်းထားသော လက်မှတ် ${current.length} စောင်ထဲမှ ${newWins.length} စောင် ဆုကိုက်ပါတယ်။`)}catch{setStorageError('အလိုအလျောက် ထီတိုက်မရသေးပါ။ နောက်မှ ပြန်စမ်းပါ။')}finally{setCheckingSaved(false)}}
  async function remove(id:string){try{setSaved(await deleteSavedTicket(id))}catch{setStorageError('လက်မှတ်ကို ဖျက်မရသေးပါ။')}}
