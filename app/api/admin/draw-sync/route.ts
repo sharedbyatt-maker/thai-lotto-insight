@@ -5,12 +5,14 @@ export async function POST(request: Request) {
   if (!(await requireAdminApi(request))) return unauthorized();
   try {
     return Response.json(await runDrawDaySync(new Date(), true));
-  } catch {
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "Unknown draw sync error";
+    console.error("[draw-sync] Official result sync failed.", { detail });
     return Response.json(
       {
         status: "failed",
-        message:
-          "Official result sync failed; the last verified result remains available.",
+        message: "Official result sync failed; the last verified result remains available.",
+        detail: detail.slice(0, 300),
       },
       { status: 502 },
     );
