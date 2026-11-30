@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {type ComponentType,type ReactNode} from "react";
+import {type ComponentType,type ReactNode,type FormEvent,useState} from "react";
 import {ArrowRight,BarChart3,BrainCircuit,CheckCircle2,Clock3,Newspaper,ShieldCheck,Sparkles,TicketCheck} from "lucide-react";
 import {PublicHeader,PublicFooter} from "./public-shell";
 import {useLanguage} from "./language-provider";
