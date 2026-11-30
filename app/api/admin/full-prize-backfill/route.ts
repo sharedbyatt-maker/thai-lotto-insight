@@ -2,6 +2,8 @@ import {requireAdminApi,unauthorized} from "../../../../lib/admin-auth";
 import {runFullPrizeBackfill} from "../../../../lib/full-prize-backfill";
 import {getFullPrizeBackfillStatus} from "../../../../lib/full-prize-store";
 
+import {acquireJobLock, releaseJobLock} from "../../../../lib/operational-guards";
+
 export const dynamic="force-dynamic";
 
 export async function GET(request:Request){
@@ -12,6 +14,8 @@ export async function GET(request:Request){
 
 export async function POST(request:Request){
   if(!await requireAdminApi(request))return unauthorized();
+  const owner = await acquireJobLock("full-prize-backfill");
+  if (!owner) return Response.json({status:"busy"},{status:409});
   try{
     const contentType=request.headers.get("content-type")??"";
     let limit=5;
@@ -26,5 +30,5 @@ export async function POST(request:Request){
     return Response.json({status:"ok",run});
   }catch(error){
     return Response.json({status:"error",message:error instanceof Error?error.message:"Full-prize backfill failed"},{status:502});
-  }
+  }finally{await releaseJobLock("full-prize-backfill",owner)}
 }

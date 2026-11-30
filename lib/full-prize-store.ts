@@ -85,7 +85,17 @@ export async function getPersistedFullDraw(drawDate:string):Promise<FullPrizeDra
 
 export async function getLatestPersistedFullDraw():Promise<FullPrizeDraw|null>{const row=await db().prepare("SELECT draw_date FROM v3_full_prize_draws WHERE is_active=1 ORDER BY draw_date DESC,id DESC LIMIT 1").first<DrawDateRow>();return row?getPersistedFullDraw(row.draw_date):null}
 
-export async function seedFullPrizeBackfill():Promise<number>{const raw:unknown=await db().prepare("SELECT draw_date FROM v3_lottery_draws WHERE validation_status='valid' ORDER BY draw_date").all(),draws=resultRows<DrawDateRow>(raw),before=await db().prepare("SELECT COUNT(*) count FROM v3_full_prize_backfill").first<{count:number}>();for(const row of draws)await db().prepare("INSERT OR IGNORE INTO v3_full_prize_backfill(draw_date,status,attempts) VALUES(?,'pending',0)").bind(row.draw_date).run();const after=await db().prepare("SELECT COUNT(*) count FROM v3_full_prize_backfill").first<{count:number}>();return Math.max(0,Number(after?.count??0)-Number(before?.count??0))}
+export async function seedFullPrizeBackfill(): Promise<number> {
+  const result = await db().prepare(`
+    INSERT OR IGNORE INTO v3_full_prize_backfill(draw_date,status,attempts)
+    SELECT d.draw_date,'pending',0 FROM v3_lottery_draws d WHERE d.validation_status='valid'
+    AND NOT EXISTS (
+      SELECT 1 FROM v3_full_prize_draws f WHERE f.draw_date=d.draw_date
+        AND f.is_active=1 AND f.completeness='FULL_PRIZE_SET_VERIFIED'
+    )
+  `).run<{meta?:{changes?:number}}>();
+  return result.meta?.changes ?? 0;
+}
 
 export async function nextBackfillDates(limit=5,maxAttempts=4):Promise<string[]>{const safe=Math.max(1,Math.min(20,Math.floor(limit)||5)),raw:unknown=await db().prepare("SELECT draw_date FROM v3_full_prize_backfill WHERE attempts<? AND status IN ('pending','failed') ORDER BY draw_date LIMIT ?").bind(maxAttempts,safe).all();return resultRows<DrawDateRow>(raw).map((r:DrawDateRow)=>r.draw_date)}
 
@@ -94,3 +104,30 @@ export async function markBackfillAttempt(drawDate:string,error?:unknown,draw?:F
 export async function getFullPrizeBackfillStatus(){const raw:unknown=await db().prepare("SELECT draw_date,status,attempts,last_error,completeness FROM v3_full_prize_backfill ORDER BY draw_date").all(),items=resultRows<BackfillRow>(raw),counts:Record<string,number>={};let full=0,summary=0;for(const row of items){counts[row.status]=(counts[row.status]??0)+1;if(row.completeness==="FULL_PRIZE_SET_VERIFIED")full++;if(row.completeness==="SUMMARY_VERIFIED")summary++}return{total:items.length,counts,full,summary,recentFailures:items.filter((r:BackfillRow)=>r.status==="failed").slice(-10).map((r:BackfillRow)=>({drawDate:r.draw_date,attempts:r.attempts,lastError:r.last_error,completeness:r.completeness}))}}
 
 export const FULL_PRIZE_STORE_TABLES={draws:"v3_full_prize_draws",entries:"v3_full_prize_entries",backfill:"v3_full_prize_backfill"}as const;
+
+export async function getStoredDrawSummary(date?: string): Promise<FullPrizeDraw | null> {
+  const sql = `
+    SELECT draw_date,first_prize,front_3_1,front_3_2,last_3_1,last_3_2,last_2,
+      source_name,source_url,source_hash,source_timestamp,updated_at
+    FROM v3_lottery_draws
+    WHERE validation_status='valid'
+  `;
+  type Row = {
+    draw_date: string; first_prize: string; front_3_1: string; front_3_2: string;
+    last_3_1: string; last_3_2: string; last_2: string; source_name: string;
+    source_url: string | null; source_hash: string | null; source_timestamp: string | null; updated_at: string;
+  };
+  const database = db();
+  const statement = date ? database.prepare(sql + " AND draw_date=? LIMIT 1").bind(date)
+    : database.prepare(sql + " ORDER BY draw_date DESC LIMIT 1");
+  const draw = await statement.first<Row>();
+  if (!draw) return null;
+  return {
+    drawDate: draw.draw_date, firstPrize: draw.first_prize, last2: draw.last_2,
+    front3: [draw.front_3_1,draw.front_3_2], last3: [draw.last_3_1,draw.last_3_2],
+    nearFirst: [], secondPrize: [], thirdPrize: [], fourthPrize: [], fifthPrize: [],
+    source: draw.source_name, sourceUrl: draw.source_url ?? "https://www.glo.or.th/",
+    sourceHash: draw.source_hash ?? "", verifiedAt: draw.source_timestamp ?? draw.updated_at,
+    completeness: "SUMMARY_VERIFIED",
+  };
+}

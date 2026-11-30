@@ -83,4 +83,16 @@ export async function fetchOfficialFullDraw(date?:string):Promise<FullPrizeDraw>
 }
 
 /** Public reads are database-only. Official network access belongs to sync. */
-export async function getStoredFullDraw(date?:string):Promise<FullPrizeDraw>{const store=await import("./full-prize-store");const draw=date?await store.getPersistedFullDraw(normalizeDrawDate(date)):await store.getLatestPersistedFullDraw();if(!draw)throw new Error(date?"This draw is not in the verified result archive yet.":"No verified result has been stored yet.");return draw}
+export async function getStoredFullDraw(date?: string): Promise<FullPrizeDraw> {
+  const store = await import("./full-prize-store");
+  const normalized = date ? normalizeDrawDate(date) : undefined;
+  const summary = await store.getStoredDrawSummary(normalized);
+  const snapshot = normalized || summary
+    ? await store.getPersistedFullDraw(normalized ?? summary!.drawDate)
+    : await store.getLatestPersistedFullDraw();
+  const draw = snapshot && (!summary || snapshot.completeness === "FULL_PRIZE_SET_VERIFIED" ||
+    (snapshot.firstPrize === summary.firstPrize && snapshot.last2 === summary.last2 &&
+      snapshot.front3.length === 2 && snapshot.last3.length === 2)) ? snapshot : summary;
+  if (!draw) throw new Error(date ? "This draw is not in the verified result archive yet." : "No verified result has been stored yet.");
+  return draw;
+}

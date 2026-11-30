@@ -1,1 +1,11 @@
-import {desc,eq} from "drizzle-orm";import {getDb} from "../../../db";import {lotteryDraws,syncRuns} from "../../../db/schema";import {publicDataMetadata} from "../../../lib/freshness";export const dynamic="force-dynamic";export async function GET(){try{const db=getDb(),rows=await db.select({drawDate:lotteryDraws.drawDate,firstPrize:lotteryDraws.firstPrize,front31:lotteryDraws.front31,front32:lotteryDraws.front32,last31:lotteryDraws.last31,last32:lotteryDraws.last32,last2:lotteryDraws.last2,sourceName:lotteryDraws.sourceName,verificationStatus:lotteryDraws.verificationStatus}).from(lotteryDraws).where(eq(lotteryDraws.validationStatus,"valid")).orderBy(desc(lotteryDraws.drawDate)),sync=(await db.select().from(syncRuns).where(eq(syncRuns.status,"success")).orderBy(desc(syncRuns.id)).limit(1))[0],dataMeta=publicDataMetadata({dataCutoff:rows[0]?.drawDate??null,lastSuccessfulSync:sync?.completedAt??null});return Response.json({status:!rows.length?"sync_pending":dataMeta.freshness.isStale?"stale_data":"ready",count:rows.length,dataMeta,results:rows},{headers:{"Cache-Control":"public, max-age=300"}})}catch{return Response.json({status:"source_error",results:[]},{status:503})}}
+import {readPublicResults} from "../../../lib/public-draws";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  try {
+    return Response.json(await readPublicResults(), {headers: {"Cache-Control": "public, max-age=300"}});
+  } catch {
+    return Response.json({status: "source_error", results: []}, {status: 503, headers: {"Cache-Control": "no-store"}});
+  }
+}

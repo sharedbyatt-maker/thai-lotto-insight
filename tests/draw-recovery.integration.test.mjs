@@ -8,6 +8,8 @@ const loader = await createLoader([{
   resolveId: id => id === "cloudflare:workers" ? "\0test-worker-environment" : undefined,
   load: id => id === "\0test-worker-environment" ? "export const env = {}" : undefined,
 }]);
+const {publishLockedPrediction} = await loader.load("/lib/engine.ts");
+const {analyzeNumbers} = await loader.load("/lib/analytics.ts");
 const store = await loader.load("/lib/full-prize-store.ts");
 const recovery = await loader.load("/lib/backup-restore.ts");
 after(() => loader.close());
@@ -111,4 +113,27 @@ test("restore retries after rollback and preserves locked picks and historical c
     assert.equal(target.prepare("SELECT count(*) n FROM sqlite_master WHERE name IN ('trg_v3_locked_pick_insert','trg_v3_community_expired_insert')").get().n,2);
     assert.equal(await recovery.restoreBackup(d1Adapter(target),tables),null);
   } finally {source.close();target.close()}
+});
+
+test("publishing a run repairs old partial picks atomically and preserves an already locked run", async () => {
+  const db = createTestDatabase();
+  try {
+    const now = "2026-11-17T00:00:00Z";
+    const target = "2026-12-01";
+    const engineId = insertEngine(db);
+    const run = insertUnlockedRun(db,engineId,target);
+    db.prepare("INSERT INTO v3_predictions(run_id,number,score,component_scores,rank,created_at) VALUES(?,?,?,?,?,?)")
+      .run(run,"04",10,"{}",1,now);
+    const input = {target,engineId,now,dataCutoff:"2026-11-16",parameters:"{}",stats:analyzeNumbers([])};
+    const picks = () => db.prepare("SELECT number FROM v3_predictions WHERE run_id=? ORDER BY rank").all(run);
+    await assert.rejects(publishLockedPrediction(input,d1Adapter(db,2)),/simulated interruption/);
+    assert.equal(picks().length,1);
+    assert.equal(db.prepare("SELECT locked_at FROM v3_prediction_runs WHERE id=?").get(run).locked_at,"");
+    await publishLockedPrediction(input,d1Adapter(db));
+    assert.equal(picks().length,100);
+    assert.equal(db.prepare("SELECT locked_at FROM v3_prediction_runs WHERE id=?").get(run).locked_at,now);
+    const saved = picks();
+    await publishLockedPrediction({...input,stats:analyzeNumbers([{drawDate:"2026-11-16",last2:"99"}])},d1Adapter(db));
+    assert.deepEqual(picks(),saved);
+  } finally {db.close()}
 });

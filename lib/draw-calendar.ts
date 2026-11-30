@@ -9,6 +9,8 @@ export const DRAW_DATE_OVERRIDES: Readonly<Record<string, string>> = {
   "2019-07-16": "2019-07-15",
   "2022-02-16": "2022-02-17",
   "2023-08-01": "2023-07-31",
+  "2025-01-01": "2025-01-02",
+  "2026-01-01": "2026-01-02",
   // Official notices supersede the recurring New Year rule for this year.
   "2026-12-16": "2026-12-17",
   "2027-01-01": "2027-01-02",
@@ -51,4 +53,18 @@ export function latestDueDrawDate(now: Date) {
   return datesAround(bangkokDate(now)).findLast(date =>
     now.getTime() >= Date.parse(`${date}T${DRAW_PUBLICATION_DEADLINE}`),
   ) ?? null;
+}
+
+
+export function historicalDrawDates(start: string, end: string) {
+  const cursor = new Date(start + "T00:00:00Z");
+  cursor.setUTCDate(1);
+  const dates = new Set<string>();
+  while (cursor.toISOString().slice(0,10) <= end) {
+    for (const day of datesAround(cursor.toISOString().slice(0,10))) {
+      if (day >= start && day <= end && !["2020-04-16","2020-05-01","2020-05-02","2020-05-16"].includes(day)) dates.add(day);
+    }
+    cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+  }
+  return [...dates].sort();
 }
