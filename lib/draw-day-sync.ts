@@ -2,7 +2,6 @@ import { env } from "cloudflare:workers";
 import { bangkokClock, bangkokDate, isExpectedDrawDate } from "./draw-calendar";
 import { fetchOfficialFullDraw } from "./full-ticket-checker";
 import { persistFullPrizeDraw } from "./full-prize-store";
-import { settleCommunityDraws } from "./community-db";
 import {MIN_HISTORY} from "./analytics";
 import { runAnalysisPipeline } from "./engine";
 import { GLO_LATEST_API } from "./providers";
@@ -56,7 +55,6 @@ async function processVerifiedDraw(drawDate: string, sourceHash: string) {
   const owner = await acquireJobLock("analysis");
   if (!owner) return;
   try {
-    await settleCommunityDraws();
     await runAnalysisPipeline();
     await env.DB.prepare(`
       INSERT INTO v3_system_events(level,event_type,message,metadata,created_at)

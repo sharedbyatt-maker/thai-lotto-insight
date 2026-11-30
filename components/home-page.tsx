@@ -2,19 +2,16 @@
 
 import Link from "next/link";
 import {type ComponentType,type ReactNode} from "react";
-import {ArrowRight,BarChart3,BrainCircuit,CheckCircle2,Clock3,Newspaper,ShieldCheck,Sparkles,TicketCheck,Trophy,UsersRound} from "lucide-react";
+import {ArrowRight,BarChart3,BrainCircuit,CheckCircle2,Clock3,Newspaper,ShieldCheck,Sparkles,TicketCheck} from "lucide-react";
 import {PublicHeader,PublicFooter} from "./public-shell";
 import {useLanguage} from "./language-provider";
 import {formatCopy,phase6dCopy} from "../lib/phase6d-copy";
-
-import {useCommunitySubmissions} from "./community-availability";
 import type {readPublicHome} from "../lib/public-draws";
 
 type Data = Awaited<ReturnType<typeof readPublicHome>> | {status: "source_error"; latest?: never; drawCount?: never; lockedPrediction?: never; dataMeta?: never};
 
 export default function Home({data}: {data: Data}) {
   const {t, language} = useLanguage(), c = phase6dCopy[language];
-  const submissions = useCommunitySubmissions();
   const status=data.status==="ready"?t("ready"):data?.status==="stale_data"?t("stale"):data?.status==="source_error"?t("sourceError"):t("syncPending"),latest=data?.latest,picks=(data.lockedPrediction?.picks??[]).slice(0,5);
   return <main id="main-content" className="premium-home" tabIndex={-1}><PublicHeader/>
     <section className="premium-home-hero"><div className="home-orb home-orb-a"/><div className="home-orb home-orb-b"/><div className="home-orb home-orb-c"/><div className="home-grid"/><div className="premium-home-inner">
@@ -28,12 +25,11 @@ export default function Home({data}: {data: Data}) {
       <HomeCard href="/check" icon={TicketCheck} eyebrow={c.checkNow} title={c.checkTicket} text={c.checkBody} tone="emerald"><span className="ticket-digits">0 0 4 6 1 5</span></HomeCard>
       <HomeCard href="/2-digit" icon={BrainCircuit} eyebrow={c.model} title={c.twoDigit} text={c.modelBody} tone="midnight"><div className="home-pick-row">{picks.length?picks.map(x=><b key={x.number}>{x.number}</b>):<span>{c.waiting}</span>}</div></HomeCard>
       <HomeCard href="/statistics" icon={BarChart3} eyebrow={t("verifiedCoverage")} title={c.statistics} text={`${data?.drawCount??"—"} ${c.statisticsBody}`}/>
-      <HomeCard href="/community" icon={UsersRound} eyebrow={t("navCommunity")} title={c.community} text={submissions?c.communityBody:{en:"Browse public community results and the leaderboard.",th:"ดูผลการเลือกของชุมชนและตารางอันดับ",my:"အများရဲ့ ရွေးချယ်မှုရလဒ်နဲ့ အဆင့်ဇယားကို ကြည့်ပါ။"}[language]}/>
-      <HomeCard href="/2-digit#why" icon={Sparkles} eyebrow={c.explainable} title={c.insight} text={c.insightBody} tone="gold"/>
       <HomeCard href="/results" icon={Newspaper} eyebrow={c.officialUpdates} title={c.news} text={latest?formatCopy(c.newsReady,{date:latest.drawDate}):c.newsWaiting}><span className="home-update-time"><Clock3 size={14}/> {c.officialUpdates}</span></HomeCard>
+      <HomeCard href="/2-digit#why" icon={Sparkles} eyebrow={c.explainable} title={c.insight} text={c.insightBody} tone="gold"/>
     </section>
 
-    <section className="home-bottom-cta"><div><Trophy size={26}/><span><small>{c.trust}</small><b>{c.trustLine}</b></span></div><Link href="/methodology">{c.method} <ArrowRight size={16}/></Link></section>
+    <section className="home-bottom-cta"><div><ShieldCheck size={26}/><span><small>{c.trust}</small><b>{c.trustLine}</b></span></div><Link href="/methodology">{c.method} <ArrowRight size={16}/></Link></section>
     <div className="home-sticky-cta"><span><b>{c.haveTicket}</b><small>{c.ticketHint}</small></span><Link href="/check"><TicketCheck size={17}/>{c.checkNow}</Link></div>
     <PublicFooter/>
   </main>
