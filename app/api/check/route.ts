@@ -6,7 +6,15 @@ export async function POST(request:Request){
   try{
     const invalid=validateRequestBody(request,{maxBytes:2048});if(invalid)return invalid;
     const rate=await consumeRateLimit(request,"ticket-check");if(!rate.allowed)return Response.json({status:"error",message:"Too many ticket checks. Please try again shortly."},{status:429,headers:{"Retry-After":String(rate.retryAfterSeconds)}});
-    const body=await request.json() as {ticket?:unknown;date?:unknown};
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).length > 2048) return Response.json({error:"Request body is too large"},{status:413});
+    let body: {ticket?:unknown;date?:unknown};
+    try {
+      body = JSON.parse(raw);
+      if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Invalid request");
+    } catch {
+      return Response.json({status:"error",message:"Invalid JSON request"},{status:400});
+    }
     const ticket=normalizeTicket(body.ticket);
     const date=typeof body.date==="string"&&body.date.trim()?body.date.trim():undefined;
     const draw=await getStoredFullDraw(date);

@@ -5,7 +5,7 @@ import{createTestDatabase}from"./helpers/sqlite.mjs";
 
 const dashboard=readFileSync(new URL("../app/api/dashboard/route.ts",import.meta.url),"utf8");
 const page=readFileSync(new URL("../app/2-digit/page.tsx",import.meta.url),"utf8");
-const home=readFileSync(new URL("../app/page.tsx",import.meta.url),"utf8");
+const home=readFileSync(new URL("../components/home-page.tsx",import.meta.url),"utf8");
 const backupRoute=readFileSync(new URL("../app/api/admin/export/[kind]/route.ts",import.meta.url),"utf8");
 const restoreRoute=readFileSync(new URL("../lib/backup-restore.ts",import.meta.url),"utf8");
 const journal=JSON.parse(readFileSync(new URL("../drizzle/meta/_journal.json",import.meta.url),"utf8"));
@@ -17,7 +17,7 @@ test("canonical public output is sourced from the immutable prediction run",()=>
   assert.match(page,/canonicalPicks\.slice\(0,5\)/);
   assert.doesNotMatch(page,/LOCKED OUTPUT[\s\S]{0,300}outlook\.ranking\.slice\(0,5\)/);
   assert.match(page,/EXPERIMENTAL CHALLENGER · NOT PROMOTED/);
-  assert.match(home,/data\?\.lockedPrediction\?\.picks\?\?data\?\.picks/);
+  assert.match(home,/data\.lockedPrediction\?\.picks/);
 });
 
 test("V3.3 backup and restore enumerate every community and full-prize table",()=>{

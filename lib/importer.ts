@@ -1,8 +1,9 @@
-import {and,asc,eq,inArray,lt,or,sql} from "drizzle-orm";
+import {and,asc,eq,lt,or,sql} from "drizzle-orm";
 import {getDb} from "../db";
 import {importQueue,lotteryDraws,providerHealthEvents,rejectedDraws,syncRuns,systemEvents} from "../db/schema";
 import {GLO_DATE_API,GLO_LATEST_API,GLOProvider,LotteryDataProvider,ProviderPayloadError,ProviderRequestError,ProviderResult} from "./providers";
 import {ImportPersistence,processImportCandidate} from "./import-core";
+import {DRAW_DATE_OVERRIDES, bangkokDate} from "./draw-calendar";
 import {settleCommunityDraws} from "./community-db";
 
 export const HISTORICAL_START_DATE="2017-12-30";
@@ -11,20 +12,21 @@ export const DATA_LICENSE_STATUS="OFFICIAL-SOURCE ATTRIBUTION · INDEPENDENT SER
 
 type Candidate={candidateDate:string;slotDate:string};
 const date=(y:number,m:number,d:number)=>new Date(Date.UTC(y,m-1,d)).toISOString().slice(0,10);
-const EXCEPTION_DRAWS:Record<string,string>={"2018-01-01":"2017-12-30","2018-03-01":"2018-03-02","2019-07-16":"2019-07-15","2022-02-16":"2022-02-17","2023-08-01":"2023-07-31"};
+const EXCEPTION_DRAWS:Readonly<Record<string,string>>={"2018-01-01":"2017-12-30",...DRAW_DATE_OVERRIDES};
 const CANCELLED_SLOTS=["2020-04-16","2020-05-01","2020-05-16"];
 
 // GLO normally draws on the 1st and 16th. Only tightly scoped, recurring holiday
 // alternatives are queued: New Year (30 Dec/2 Jan), mid-January (17 Jan), and
 // Labour/Coronation period (2 May). The API response date must equal the request.
-export function historicalCandidates(start=HISTORICAL_START_DATE,end=new Date().toISOString().slice(0,10)):Candidate[]{
+export function historicalCandidates(start=HISTORICAL_START_DATE,end=bangkokDate()):Candidate[]{
   const from=new Date(start+"T00:00:00Z"),to=new Date(end+"T23:59:59Z"),out=new Map<string,Candidate>();
   for(let y=from.getUTCFullYear();y<=to.getUTCFullYear();y++)for(let m=1;m<=12;m++)for(const day of [1,16]){
     const slot=date(y,m,day);if(slot<start||slot>end||CANCELLED_SLOTS.includes(slot))continue;
-    const candidates=EXCEPTION_DRAWS[slot]?[EXCEPTION_DRAWS[slot]]:[slot];
-    if(m===1&&day===1)candidates.push(date(y-1,12,30),date(y,1,2));
-    if(m===1&&day===16)candidates.push(date(y,1,17));
-    if(m===5&&day===1)candidates.push(date(y,5,2));
+    const override=EXCEPTION_DRAWS[slot];
+    const candidates=override?[override]:[slot];
+    if(!override&&m===1&&day===1)candidates.push(date(y-1,12,30),date(y,1,2));
+    if(!override&&m===1&&day===16)candidates.push(date(y,1,17));
+    if(!override&&m===5&&day===1)candidates.push(date(y,5,2));
     for(const candidateDate of candidates)if(candidateDate>=start&&candidateDate<=end)out.set(candidateDate,{candidateDate,slotDate:slot});
   }
   return [...out.values()].sort((a,b)=>a.candidateDate.localeCompare(b.candidateDate));
@@ -59,14 +61,14 @@ export async function importHistoricalBatch(limit=12,provider:LotteryDataProvide
     try{
       const {draw}=await fetchWithHealth(provider,"latest",()=>provider.fetchLatest());
       const exists=(await db.select({id:lotteryDraws.id}).from(lotteryDraws).where(eq(lotteryDraws.drawDate,draw.drawDate)).limit(1))[0];
-      if(!exists&&draw.drawDate<=new Date().toISOString().slice(0,10)){
+      if(!exists&&draw.drawDate<=bangkokDate()){
         const savedAt=new Date().toISOString();
         const inserted=await db.insert(lotteryDraws).values({...draw,validationStatus:"valid",createdAt:savedAt,updatedAt:savedAt}).onConflictDoNothing({target:lotteryDraws.drawDate}).returning({id:lotteryDraws.id});
         if(inserted.length)imported++;
       }
     }catch{failures++}
   }
-  const remaining=(await db.select({count:sql<number>`count(*)`}).from(importQueue).where(inArray(importQueue.status,["pending","retry"])))[0]?.count??0;
+  const remaining=(await db.select({count:sql<number>`count(*)`}).from(importQueue).where(or(eq(importQueue.status,"pending"),and(eq(importQueue.status,"retry"),lt(importQueue.attempts,3)))))[0]?.count??0;
   const status=failures&&imported===0&&duplicates===0?"failed":remaining?"partial":"success",completedAt=new Date().toISOString();
   await db.update(syncRuns).set({status,completedAt,importedCount:imported,invalidCount:invalid,duplicateCount:duplicates,processedCount:rows.length,errorMessage:failures?`${failures} transient request failure(s)`:null}).where(eq(syncRuns.id,run.id));
   await db.insert(systemEvents).values({level:status==="failed"?"error":"info",eventType:"historical_import",message:`Historical batch: ${imported} imported, ${duplicates} duplicate, ${invalid} rejected, ${noResult} no-result`,metadata:JSON.stringify({runId:run.id,remaining,failures}),createdAt:completedAt});

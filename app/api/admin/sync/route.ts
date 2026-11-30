@@ -9,7 +9,11 @@ export async function POST(request:Request){
   const owner=await acquireJobLock("sync");if(!owner)return Response.json({status:"busy",message:"Sync is already running"},{status:409});
   const form=await request.formData().catch(()=>null),limit=Number(form?.get("limit")??12);
   try{
-    const result=await importHistoricalBatch(Number.isFinite(limit)?limit:12),analysis=result.remaining===0?await runAnalysisPipeline():null;
+    const result=await importHistoricalBatch(Number.isFinite(limit)?limit:12);
+    const analysisOwner = result.remaining===0 && form?.get("deferAnalysis")!=="true" ? await acquireJobLock("analysis") : null;
+    let analysis = null;
+    if (analysisOwner) try { analysis = await runAnalysisPipeline(); }
+    finally { await releaseJobLock("analysis",analysisOwner); }
     if((request.headers.get("accept")??"").includes("text/html"))return Response.redirect(new URL("/admin?sync="+encodeURIComponent(result.status),request.url),303);
     return Response.json({...result,analysis});
   }catch(e){

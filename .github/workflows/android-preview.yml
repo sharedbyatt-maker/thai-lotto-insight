@@ -18,7 +18,7 @@ jobs:
       run:
         working-directory: mobile
     env:
-      EXPO_PUBLIC_API_ORIGIN: ${{ inputs.api_origin || 'https://thai-lotto-insight.happylearnkids2025.chatgpt.site' }}
+      EXPO_PUBLIC_API_ORIGIN: ${{ inputs.api_origin || 'https://thai-lotto-insight.sharedbyatt.workers.dev' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

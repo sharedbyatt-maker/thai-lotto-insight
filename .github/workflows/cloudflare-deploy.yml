@@ -1,9 +1,15 @@
 name: Deploy Cloudflare Worker
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       seed_latest:
         description: Import and verify the latest official result
+        type: boolean
+        default: false
+      recover_archive:
+        description: Fill verified historical results and prize coverage from GLO
         type: boolean
         default: false
       enable_cron:
@@ -15,12 +21,13 @@ permissions:
 concurrency: thai-lotto-cloudflare-production
 jobs:
   deploy:
+    timeout-minutes: 50
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       LOTTO_D1_ID: ${{ vars.LOTTO_D1_ID }}
-      ENABLE_CRON: ${{ inputs.enable_cron }}
+      ENABLE_CRON: ${{ github.event_name == 'push' || inputs.enable_cron }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,13 +50,21 @@ jobs:
       - name: Deploy and optionally verify the latest draw
         env:
           SEED_LATEST: ${{ inputs.seed_latest }}
+          RECOVER_ARCHIVE: ${{ inputs.recover_archive }}
+          AUTOMATIC_DEPLOY: ${{ github.event_name == 'push' }}
         run: |
           set -euo pipefail
           config=dist/server/wrangler.production.json
           npx wrangler deploy --config "$config" | tee "$RUNNER_TEMP/lotto-deploy.log"
-          if [ "$SEED_LATEST" != "true" ]; then exit 0; fi
           origin=$(sed -nE 's|^[[:space:]]*(https://thai-lotto-insight\.[a-z0-9-]+\.workers\.dev)[[:space:]]*$|\1|p' "$RUNNER_TEMP/lotto-deploy.log" | head -n 1)
           test -n "$origin"
+          build=$(curl --fail --silent --show-error --retry 4 --max-time 20 "$origin/api/build")
+          jq -e --arg sha "$GITHUB_SHA" '.commitSha == $sha' <<< "$build" >/dev/null
+          if [ "$AUTOMATIC_DEPLOY" = "true" ]; then
+            archive=$(curl --fail --silent --show-error --retry 4 --max-time 20 "$origin/api/results")
+            if jq -e '.count < 100' >/dev/null <<< "$archive"; then RECOVER_ARCHIVE=true; fi
+          fi
+          if [ "$SEED_LATEST" != "true" ] && [ "$RECOVER_ARCHIVE" != "true" ]; then exit 0; fi
           secrets=$(npx wrangler secret list --format json --config "$config")
           if jq -e 'any(.[]; .name == "SYNC_TOKEN")' >/dev/null <<< "$secrets"; then
             echo "::error::An admin sync secret already exists."
@@ -66,4 +81,7 @@ jobs:
           draw=$(jq -er 'select(.status == "imported" or .status == "updated" or .status == "duplicate") | .drawDate' <<< "$result")
           curl --fail --silent --show-error "$origin/api/results/$draw" | jq -e --arg date "$draw" '.. | objects | select(.drawDate? == $date)' >/dev/null
           echo "Verified draw $draw at $origin/api/results/$draw"
+          if [ "$RECOVER_ARCHIVE" = "true" ]; then
+            SYNC_TOKEN="$secret" bash scripts/recover-cloudflare-archive.sh "$origin"
+          fi
 
