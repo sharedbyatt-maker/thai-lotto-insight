@@ -34,7 +34,7 @@ export function historicalCandidates(start=HISTORICAL_START_DATE,end=bangkokDate
 
 export async function seedHistoricalQueue(){
   const db=getDb(),rows=historicalCandidates();
-  let inserted=0;for(let i=0;i<rows.length;i+=20){const saved=await db.insert(importQueue).values(rows.slice(i,i+20)).onConflictDoNothing({target:importQueue.candidateDate}).returning({id:importQueue.id});inserted+=saved.length;logD1WriteAudit("seed_historical_queue",saved.length,{batch:i/20+1})}
+  let inserted=0;for(let i=0;i<rows.length;i+=20){const saved=await db.insert(importQueue).values(rows.slice(i,i+20)).onConflictDoNothing({target:importQueue.candidateDate}).returning({id:importQueue.id});inserted+=saved.length;logD1WriteAudit("seed_historical_queue",saved.length,{batch:i/20+1})}logD1WriteAudit("seed_historical_queue_total",inserted)
   let cancelled=0;for(const slotDate of CANCELLED_SLOTS){const saved=await db.update(importQueue).set({status:"cancelled",lastError:"No draw scheduled during the 2020 suspension period",completedAt:new Date().toISOString()}).where(eq(importQueue.slotDate,slotDate)).returning({id:importQueue.id});cancelled+=saved.length}logD1WriteAudit("cancel_suspended_draw_slots",cancelled);
   return rows.length;
 }
