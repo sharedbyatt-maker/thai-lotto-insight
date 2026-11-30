@@ -14,7 +14,14 @@ export async function GET(request:Request){
 
 export async function POST(request:Request){
   if(!await requireAdminApi(request))return unauthorized();
-  const owner = await acquireJobLock("full-prize-backfill");
+  let owner: string | null;
+  try {
+    owner = await acquireJobLock("full-prize-backfill");
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "Unknown lock error";
+    console.error("[full-prize-backfill] Could not acquire job lock.", {detail});
+    return Response.json({status:"error",message:"Could not acquire archive backfill lock.",detail:detail.slice(0,300)},{status:500});
+  }
   if (!owner) return Response.json({status:"busy"},{status:409});
   try{
     const contentType=request.headers.get("content-type")??"";
