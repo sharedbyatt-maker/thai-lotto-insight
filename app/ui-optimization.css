@@ -729,3 +729,85 @@ footer { overflow-wrap: anywhere; }
  .home-ticket-first{margin-bottom:1.2rem}
  .home-instant-grid{grid-template-columns:minmax(0,1fr)!important}
 }
+
+
+/* Premium prize cards: clear hierarchy, restrained light, centered number tiles. */
+.home-full-prizes{
+  border-color:#cbd9d0;
+  border-radius:1.45rem;
+  background:linear-gradient(155deg,#ffffff 0%,#f7faf7 100%);
+  box-shadow:0 18px 48px rgba(13,52,35,.10),inset 0 1px 0 rgba(255,255,255,.95);
+}
+.home-full-prizes>header{padding:.1rem .1rem .35rem}
+.home-completeness{box-shadow:inset 0 1px 0 rgba(255,255,255,.8)}
+.home-jackpot{
+  position:relative;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  min-height:7.5rem;
+  overflow:hidden;
+  border:1px solid rgba(223,190,112,.58);
+  border-radius:1.2rem;
+  background:radial-gradient(circle at 82% 18%,rgba(255,255,255,.15),transparent 34%),linear-gradient(125deg,#102d21 0%,#14583c 58%,#0b3c2a 100%);
+  box-shadow:0 14px 32px rgba(11,65,43,.19),inset 0 1px 0 rgba(255,255,255,.14);
+}
+.home-jackpot>div{grid-column:1/-1;display:grid;justify-items:center;gap:.3rem;padding:1.35rem .8rem .9rem}
+.home-jackpot small{color:#d0e6d8}
+.home-jackpot strong{font-size:clamp(2.1rem,8vw,3.15rem);letter-spacing:.15em;text-align:center;text-shadow:0 3px 18px rgba(0,0,0,.22)}
+.home-jackpot-amount{position:absolute;top:.75rem;right:.8rem}
+.home-prize-grid{gap:.75rem}
+.home-prize-group{
+  min-width:0;
+  padding:.95rem;
+  border:1px solid #d8e4dc;
+  border-radius:1.05rem;
+  background:linear-gradient(150deg,#ffffff 0%,#f3f8f4 100%);
+  box-shadow:0 7px 20px rgba(18,59,46,.055),inset 0 1px 0 #fff;
+  transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
+}
+.home-prize-group:hover{transform:translateY(-2px);border-color:#b8d1c1;box-shadow:0 12px 26px rgba(18,59,46,.09),inset 0 1px 0 #fff}
+.home-prize-group>header{display:flex;align-items:center;justify-content:space-between;gap:.65rem;margin-bottom:.75rem}
+.home-prize-group>header>div{display:flex;align-items:center;gap:.5rem;min-width:0}
+.home-prize-group>header small{margin:0;color:#284638;font-size:.76rem;font-weight:950;line-height:1.35}
+.home-prize-count{display:inline-grid;min-width:1.35rem;height:1.35rem;place-items:center;border:1px solid #d2e3d8;border-radius:.45rem;background:#eaf4ed;color:#315c46;font-size:.65rem;font-weight:900}
+.home-prize-amount{
+  display:inline-flex;flex:none;align-items:center;justify-content:center;
+  border:1px solid rgba(191,151,66,.3);border-radius:999px;
+  background:linear-gradient(180deg,#fff9e9,#f8edcf);padding:.38rem .58rem;
+  color:#805d1d;font-size:.66rem;font-weight:950;letter-spacing:.015em;
+  white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.9);
+}
+.home-prize-numbers{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(5.2rem,1fr));
+  justify-items:stretch;
+  gap:.48rem;
+}
+.home-prize-numbers>b{
+  display:flex;align-items:center;justify-content:center;
+  width:100%;min-height:2.45rem;padding:.45rem .5rem;
+  border:1px solid #d6e4da;border-radius:.68rem;
+  background:linear-gradient(180deg,#f2f8f3,#e6f1e9);
+  color:#183e2c;font-size:.82rem;font-weight:950;text-align:center;
+  letter-spacing:.045em;font-variant-numeric:tabular-nums;
+  box-shadow:0 2px 5px rgba(20,60,40,.045),inset 0 1px 0 #fff;
+}
+.home-prize-numbers>b:hover{border-color:#9dc5ac;background:#e4f3e9}
+.home-prize-unavailable{grid-column:1/-1;text-align:center;padding:.55rem}
+.home-quick-result{border:1px solid #9fcdb1;border-radius:1rem;background:linear-gradient(145deg,#eef9f1,#fff);box-shadow:0 10px 28px rgba(15,104,69,.08)}
+.home-quick-result>span{display:block;margin-top:.45rem;border:1px solid #dce9df;border-radius:.7rem;background:#fff;padding:.6rem .7rem;text-align:center;font-weight:850}
+.home-quick-result> b{display:block;color:#0b7048;font-size:1.05rem}
+.home-quick-result>small{display:block;margin-top:.3rem;color:#63766a}
+.home-quick-error{border-radius:.9rem}
+.metric{position:relative;display:grid;gap:.35rem;border-color:#d4e3d9;background:linear-gradient(145deg,#f7fbf8,#fff);box-shadow:0 8px 22px rgba(18,59,46,.055)}
+.metric>small{padding-right:7.5rem}
+.metric>.matched-prize-amount{position:absolute;top:.75rem;right:.75rem}
+@media(max-width:640px){
+ .home-prize-grid{grid-template-columns:minmax(0,1fr)}
+ .home-prize-group{padding:.9rem}
+ .home-prize-numbers{grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem}
+ .home-prize-numbers>b{min-height:2.35rem;font-size:.78rem}
+ .home-jackpot{min-height:7rem}
+}
+@media(prefers-reduced-motion:reduce){.home-prize-group{transition:none}.home-prize-group:hover{transform:none}}

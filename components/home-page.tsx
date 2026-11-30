@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {FormEvent,useState} from "react";
 import {ArrowRight,ShieldCheck,TicketCheck} from "lucide-react";
+import {beginWinnerSound} from "../lib/winner-sound";
 import {PublicHeader,PublicFooter} from "./public-shell";
 import {useLanguage} from "./language-provider";
 import type {readPublicHome} from "../lib/public-draws";
@@ -28,16 +29,16 @@ export default function Home({data}:{data:Data}){
    <div className="home-instant-grid">
     <section className="home-full-prizes" aria-label={t.full}>
      {full?<><header><div><small>{t.full}</small><h2>{full.drawDate}</h2></div><span className="home-completeness">{full.completeness==="FULL_PRIZE_SET_VERIFIED"?t.fullVerified:t.partial}</span></header>
-      <div className="home-jackpot"><small>{t.first}</small><strong>{full.firstPrize}</strong></div>
+      <div className="home-jackpot"><div><small>{t.first}</small><strong>{full.firstPrize}</strong></div><b className="home-prize-amount home-jackpot-amount">6,000,000 THB</b></div>
       <div className="home-prize-grid">
-       <PrizeGroup title={t.near} values={full.nearFirst} unavailable={t.unavailable}/>
-       <PrizeGroup title={t.second} values={full.secondPrize} unavailable={t.unavailable}/>
-       <PrizeGroup title={t.third} values={full.thirdPrize} unavailable={t.unavailable}/>
-       <PrizeGroup title={t.fourth} values={full.fourthPrize} unavailable={t.unavailable}/>
-       <PrizeGroup title={t.fifth} values={full.fifthPrize} unavailable={t.unavailable}/>
-       <PrizeGroup title={t.front} values={full.front3} unavailable={t.unavailable}/>
-       <PrizeGroup title={t.last3} values={full.last3} unavailable={t.unavailable}/>
-       <PrizeGroup title={t.last2} values={[full.last2]} unavailable={t.unavailable}/>
+       <PrizeGroup title={t.near} values={full.nearFirst} unavailable={t.unavailable} amount="100,000 THB"/>
+       <PrizeGroup title={t.second} values={full.secondPrize} unavailable={t.unavailable} amount="200,000 THB"/>
+       <PrizeGroup title={t.third} values={full.thirdPrize} unavailable={t.unavailable} amount="80,000 THB"/>
+       <PrizeGroup title={t.fourth} values={full.fourthPrize} unavailable={t.unavailable} amount="40,000 THB"/>
+       <PrizeGroup title={t.fifth} values={full.fifthPrize} unavailable={t.unavailable} amount="20,000 THB"/>
+       <PrizeGroup title={t.front} values={full.front3} unavailable={t.unavailable} amount="4,000 THB"/>
+       <PrizeGroup title={t.last3} values={full.last3} unavailable={t.unavailable} amount="4,000 THB"/>
+       <PrizeGroup title={t.last2} values={[full.last2]} unavailable={t.unavailable} amount="2,000 THB"/>
       </div><footer><span><ShieldCheck size={14}/>{full.source}</span><Link href={`/results/${full.drawDate}`}>{t.details}<ArrowRight size={15}/></Link></footer>
      </>:<div className="home-full-empty"><ShieldCheck size={22}/><b>{t.missing}</b><p>{t.missingInfo}</p><Link href="/results">{t.archive}<ArrowRight size={15}/></Link></div>}
     </section>
@@ -49,10 +50,10 @@ export default function Home({data}:{data:Data}){
  </main>
 }
 
-function PrizeGroup({title,values,unavailable}:{title:string;values:string[];unavailable:string}){return <section className="home-prize-group"><small>{title}<b className="home-prize-count">{values.length}</b></small><div>{values.length?values.map((n,i)=><b key={title+"-"+i}>{n}</b>):<span className="home-prize-unavailable">{unavailable}</span>}</div></section>}
+function PrizeGroup({title,values,unavailable,amount}:{title:string;values:string[];unavailable:string;amount:string}){return <section className="home-prize-group"><header><div><small>{title}</small><b className="home-prize-count">{values.length}</b></div><strong className="home-prize-amount">{amount}</strong></header><div className="home-prize-numbers">{values.length?values.map((n,i)=><b key={title+"-"+i}>{n}</b>):<span className="home-prize-unavailable">{unavailable}</span>}</div></section>}
 function QuickTicketCheck({latestDate,t}:{latestDate:string;t:typeof phase6dCopy.en}){
  const [ticket,setTicket]=useState(""),[busy,setBusy]=useState(false),[result,setResult]=useState<{status:string;message?:string;result?:{ticket:string;drawDate:string;isWinner:boolean|null;matchedPrizes:{category:string;matchedNumber:string}[];verificationStatus:string}}|null>(null);
  const normalized=ticket.replace(/[๐-๙]/g,d=>String("๐๑๒๓๔๕๖๗๘๙".indexOf(d))).replace(/[၀-၉]/g,d=>String("၀၁၂၃၄၅၆၇၈၉".indexOf(d)));
- async function check(e:FormEvent){e.preventDefault();if(!/^\d{6}$/.test(normalized)){setResult({status:"error",message:t.invalid});return}setBusy(true);setResult(null);try{const response=await fetch("/api/check",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({ticket:normalized,date:latestDate||undefined})});setResult(await response.json())}catch{setResult({status:"error",message:t.failed})}finally{setBusy(false)}}
+ async function check(e:FormEvent){e.preventDefault();if(!/^\d{6}$/.test(normalized)){setResult({status:"error",message:t.invalid});return}const playWinner=beginWinnerSound();setBusy(true);setResult(null);try{const response=await fetch("/api/check",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({ticket:normalized,date:latestDate||undefined})});const payload=await response.json();setResult(payload);if(payload?.status==="ok"&&payload.result?.isWinner===true)playWinner(payload.result.highestPrizeCategory==="FIRST_PRIZE")}catch{setResult({status:"error",message:t.failed})}finally{setBusy(false)}}
  return <aside className="home-quick-check"><span className="section-eyebrow">{t.checker}</span><h2>{t.checkTitle}</h2><p>{t.checkIntro}</p><form onSubmit={check}><label htmlFor="home-ticket">{t.ticket}</label><input id="home-ticket" inputMode="numeric" autoComplete="off" maxLength={6} placeholder="000000" value={ticket} onChange={e=>{setTicket(e.target.value.replace(/[^0-9๐-๙၀-၉]/g,"").slice(0,6));setResult(null)}}/><small>{normalized.length}/6 {t.digits}</small><button disabled={busy||normalized.length!==6}>{busy?t.checking:t.check}<ArrowRight size={16}/></button></form><Link className="home-scan-link" href="/check"><TicketCheck size={16}/>{t.scan}</Link>{result&&<div className={result.status==="ok"?"home-quick-result":"home-quick-error"} role="status">{result.status==="ok"&&result.result?<><b>{result.result.isWinner===true?t.win:result.result.isWinner===false?t.lose:t.incomplete}</b><small>{result.result.drawDate} · {result.result.verificationStatus==="FULL_PRIZE_SET_VERIFIED"?t.fullData:t.summary}</small>{result.result.matchedPrizes.map((m,i)=><span key={m.category+i}>{m.category.replaceAll("_"," ")} · {m.matchedNumber}</span>)}</>:<span>{result.message??t.unknown}</span>}</div>}</aside>
 }
