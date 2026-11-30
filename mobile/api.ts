@@ -49,3 +49,5 @@ export async function checkTicket(ticket: string, date?: string) {
   const result = payload.result;
   return { ...result, isWinner: result.isWinner === false && result.verificationStatus !== "FULL_PRIZE_SET_VERIFIED" ? null : result.isWinner };
 }
+
+export async function checkSavedTickets(tickets:{id:string;ticket:string;date?:string}[]){return request<{results:{id:string;status:string;result?:TicketResult}[]}>('/api/check/batch',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({tickets})})}
