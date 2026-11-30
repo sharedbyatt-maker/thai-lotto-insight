@@ -12,13 +12,20 @@ call() {
     -H "X-Sync-Token: $SYNC_TOKEN" "$@" "$origin/api/admin/$path"
 }
 
-for ((batch=1; batch<=160; batch++)); do
-  result=$(call sync --data 'limit=5&deferAnalysis=true')
-  jq -ce '{status, processed, imported, duplicates, failures, remaining}' <<< "$result"
-  remaining=$(jq -er '.remaining | numbers' <<< "$result")
-  if (( remaining == 0 )); then break; fi
-done
-test "$remaining" -eq 0
+coverage=$(curl --silent --show-error --fail --max-time 40 "$origin/api/dashboard")
+verified=$(jq -er '.coverage.verifiedDraws | numbers' <<< "$coverage")
+
+# Existing verified summary rows are enough to seed full-prize backfill.
+# Only import historical summaries when the archive is genuinely underfilled.
+if (( verified < 100 )); then
+  for ((batch=1; batch<=160; batch++)); do
+    result=$(call sync --data 'limit=5&deferAnalysis=true')
+    jq -ce '{status, processed, imported, duplicates, failures, remaining}' <<< "$result"
+    remaining=$(jq -er '.remaining | numbers' <<< "$result")
+    if (( remaining == 0 )); then break; fi
+  done
+  test "$remaining" -eq 0
+fi
 
 for ((batch=1; batch<=240; batch++)); do
   result=$(call full-prize-backfill --data 'limit=5')
