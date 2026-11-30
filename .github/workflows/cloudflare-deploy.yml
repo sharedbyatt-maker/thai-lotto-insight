@@ -121,10 +121,26 @@ jobs:
           npx wrangler deploy --config "$config" | tee "$RUNNER_TEMP/lotto-deploy.log"
           origin=$(sed -nE 's|^[[:space:]]*(https://thai-lotto-insight(\.[a-z0-9-]+)+\.workers\.dev)[[:space:]]*$|\1|p' "$RUNNER_TEMP/lotto-deploy.log" | head -n 1)
           test -n "$origin"
-          build=$(curl --fail --silent --show-error --retry 4 --max-time 20 -H "Cache-Control: no-cache, no-store, max-age=0" -H "Pragma: no-cache" "$origin/api/build?verify=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$(date +%s)")
-          if ! jq -e --arg sha "$DEPLOY_SHA" '.commitSha == $sha' >/dev/null <<< "$build"; then
-            actual=$(jq -r '.commitSha // "unknown"' <<< "$build")
-            echo "::error::Production build verification mismatch. Expected $DEPLOY_SHA, received $actual."
+          build=""
+          actual="unknown"
+          # Workers.dev may briefly serve the previous version while the new
+          # deployment propagates. Poll for the exact deployed SHA instead of
+          # failing on the first edge response.
+          for attempt in $(seq 1 12); do
+            if candidate=$(curl --fail --silent --show-error --retry 2 --retry-delay 2 --retry-all-errors --max-time 20 \
+              -H "Cache-Control: no-cache, no-store, max-age=0" -H "Pragma: no-cache" \
+              "$origin/api/build?verify=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$attempt-$(date +%s)"); then
+              actual=$(jq -r '.commitSha // "unknown"' <<< "$candidate")
+              if [ "$actual" = "$DEPLOY_SHA" ]; then
+                build="$candidate"
+                break
+              fi
+            fi
+            echo "::notice::Waiting for production build SHA $DEPLOY_SHA (attempt $attempt/12; received $actual)."
+            sleep 5
+          done
+          if [ -z "$build" ]; then
+            echo "::error::Production build verification mismatch after propagation retries. Expected $DEPLOY_SHA, received $actual."
             exit 1
           fi
           # Historical imports are intentionally manual-only. Automatic deploys
