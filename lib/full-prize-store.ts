@@ -108,7 +108,7 @@ export async function seedFullPrizeBackfill(): Promise<number> {
       SELECT 1 FROM v3_full_prize_draws f WHERE f.draw_date=d.draw_date
         AND f.is_active=1 AND f.completeness='FULL_PRIZE_SET_VERIFIED'
     )
-  `).run<{meta?:{changes?:number}}>();
+  `).run<{meta?:{changes?:number;rows_written?:number}}>();
   const inserted = result.meta?.changes ?? 0;
   logD1WriteAudit("seed_full_prize_backfill",result.meta?.rows_written??inserted);
   return inserted;
