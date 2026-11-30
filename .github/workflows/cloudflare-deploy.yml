@@ -101,7 +101,7 @@ jobs:
             curl --fail --silent --show-error -X DELETE -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/thai-lotto-insight/secrets/SYNC_TOKEN" | jq -e '.success' >/dev/null
           }
           trap cleanup EXIT
-          result=$(curl --silent --show-error --connect-timeout 10 --max-time 90 --retry 5 --retry-delay 5 --retry-all-errors --fail-with-body -X POST -H "Authorization: Bearer $secret" "$origin/api/admin/draw-sync")
+          result=$(curl --silent --show-error --connect-timeout 10 --max-time 90 --retry 5 --retry-delay 5 --retry-all-errors --fail-with-body -X POST -H "X-Sync-Token: $secret" "$origin/api/admin/draw-sync")
           draw=$(jq -er 'select(.status == "imported" or .status == "updated" or .status == "duplicate") | .drawDate' <<< "$result")
           curl --fail --silent --show-error "$origin/api/results/$draw" | jq -e --arg date "$draw" '.. | objects | select(.drawDate? == $date)' >/dev/null
           echo "Verified draw $draw at $origin/api/results/$draw"
