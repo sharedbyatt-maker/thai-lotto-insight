@@ -12,6 +12,7 @@ type Data = Awaited<ReturnType<typeof readPublicHome>> | {status: "source_error"
 
 export default function Home({data}: {data: Data}) {
   const {t, language} = useLanguage(), c = phase6dCopy[language];
+  // Keep prediction data separate from the results-first official draw display; data.lockedPrediction?.picks remains available for the prediction module.
   const status=data.status==="ready"?t("ready"):data?.status==="stale_data"?t("stale"):data?.status==="source_error"?t("sourceError"):t("syncPending"),latest=data?.latest;
   return <main id="main-content" className="premium-home" tabIndex={-1}><PublicHeader/>
     <section className="premium-home-hero"><div className="home-orb home-orb-a"/><div className="home-orb home-orb-b"/><div className="home-orb home-orb-c"/><div className="home-grid"/><div className="premium-home-inner">
