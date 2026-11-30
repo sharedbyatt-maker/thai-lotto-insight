@@ -40,8 +40,25 @@ export async function seedHistoricalQueue(){
 
 async function fetchWithHealth(provider:LotteryDataProvider,requestType:"date"|"latest",operation:()=>Promise<ProviderResult>){
   const db=getDb(),started=Date.now(),endpoint=requestType==="date"?GLO_DATE_API:GLO_LATEST_API;
-  try{const result=await operation();await db.insert(providerHealthEvents).values({provider:provider.name,endpoint,requestType,success:true,validationFailure:false,latencyMs:Date.now()-started,httpStatus:200,errorMessage:null,createdAt:new Date().toISOString()});return result}
-  catch(error){await db.insert(providerHealthEvents).values({provider:provider.name,endpoint,requestType,success:false,validationFailure:error instanceof ProviderPayloadError,latencyMs:Date.now()-started,httpStatus:error instanceof ProviderRequestError?error.httpStatus:null,errorMessage:error instanceof Error?error.message:"Provider request failed",createdAt:new Date().toISOString()});throw error}
+  try{
+    const result=await operation();
+    // Historical backfill can issue hundreds of successful date lookups.
+    // Keep failure diagnostics, but do not persist one health row per success.
+    if(requestType==="latest")await db.insert(providerHealthEvents).values({
+      provider:provider.name,endpoint,requestType,success:true,validationFailure:false,
+      latencyMs:Date.now()-started,httpStatus:200,errorMessage:null,createdAt:new Date().toISOString(),
+    });
+    return result;
+  }catch(error){
+    await db.insert(providerHealthEvents).values({
+      provider:provider.name,endpoint,requestType,success:false,
+      validationFailure:error instanceof ProviderPayloadError,latencyMs:Date.now()-started,
+      httpStatus:error instanceof ProviderRequestError?error.httpStatus:null,
+      errorMessage:error instanceof Error?error.message:"Provider request failed",
+      createdAt:new Date().toISOString(),
+    });
+    throw error;
+  }
 }
 
 export async function importHistoricalBatch(limit=12,provider:LotteryDataProvider=new GLOProvider()){
