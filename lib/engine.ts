@@ -7,6 +7,7 @@ import {analyzeNumbers,Draw,MIN_HISTORY} from "./analytics";
 import {backtestStatisticalReport} from "./optimizer";
 import {ANALYSIS_ALGORITHM_VERSION, analysisEngineVersion, analysisInputHash, prepareAnalysis, type PreparedAnalysis} from "./prepare-analysis";
 import {analysisSnapshotWrite} from "./analysis-snapshot";
+import {logD1WriteAudit} from "./d1-write-audit";
 
 export const ML_MINIMUM_DRAWS=500;
 function range(draws:Draw[],idx:number[]){return idx.length?`${draws[idx[0]].drawDate}..${draws[idx.at(-1)!].drawDate}`:"none"}
@@ -29,7 +30,7 @@ export async function runAnalysisPipeline(prepared?:PreparedAnalysis){
   let backtest=(await db.select().from(backtestRuns).where(and(eq(backtestRuns.engineVersionId,engine.id),eq(backtestRuns.endDate,bt.endDate??""))).limit(1))[0];
   if(!backtest&&bt.sampleSize)[backtest]=await db.insert(backtestRuns).values({engineVersionId:engine.id,startDate:bt.startDate!,endDate:bt.endDate!,sampleSize:bt.sampleSize,top1Rate:bt.top1.rate,top3Rate:bt.top3.rate,top5Rate:bt.top5.rate,top10Rate:bt.top10.rate,splitMetadata:JSON.stringify({...backtestStatisticalReport(bt), model: "fixed_default_weights"}),createdAt:now}).returning();
   else if(backtest)await db.update(backtestRuns).set({splitMetadata:JSON.stringify({...backtestStatisticalReport(bt), model: "fixed_default_weights"})}).where(eq(backtestRuns.id,backtest.id));
-  if(backtest){const resultCount=(await db.select({count:sql<number>`count(*)`}).from(backtestResults).where(eq(backtestResults.backtestRunId,backtest.id)))[0]?.count??0;if(resultCount<bt.rows.length){for(let i=resultCount;i<bt.rows.length;i+=10)await db.insert(backtestResults).values(bt.rows.slice(i,i+10).map(x=>({backtestRunId:backtest.id,drawDate:x.drawDate,dataCutoff:x.dataCutoff,actualResult:x.actual,rank:x.rank,topPicks:JSON.stringify(x.topPicks)})))}}
+  if(backtest){const resultCount=(await db.select({count:sql<number>`count(*)`}).from(backtestResults).where(eq(backtestResults.backtestRunId,backtest.id)))[0]?.count??0;if(resultCount<bt.rows.length){for(let i=resultCount;i<bt.rows.length;i+=10){const saved=await db.insert(backtestResults).values(bt.rows.slice(i,i+10).map(x=>({backtestRunId:backtest.id,drawDate:x.drawDate,dataCutoff:x.dataCutoff,actualResult:x.actual,rank:x.rank,topPicks:JSON.stringify(x.topPicks)}))).returning({id:backtestResults.id});logD1WriteAudit("save_backtest_results",saved.length,{backtestRunId:backtest.id})}}}
   const splitMetadata=JSON.stringify({train:range(draws,selected.split.train),validation:range(draws,selected.split.validation),lockedTest:range(draws,selected.split.lockedTest),chronological:true,randomShuffle:false,inputHash,algorithmVersion:ANALYSIS_ALGORITHM_VERSION});
   const lastMl=(await db.select().from(mlRuns).where(eq(mlRuns.splitMetadata,splitMetadata)).limit(1))[0];
   if(!lastMl)await db.insert(mlRuns).values({status:draws.length<ML_MINIMUM_DRAWS?"scientifically_unjustified":"experimental_not_promoted",reason:draws.length<ML_MINIMUM_DRAWS?`Fewer than ${ML_MINIMUM_DRAWS} draws gives fewer than five observations per 00–99 class on average; ML comparison would be unstable.`:"ML models require a separate reproducible training implementation before promotion.",minimumRequired:ML_MINIMUM_DRAWS,sampleSize:draws.length,splitMetadata,results:JSON.stringify({randomBaseline:{top1:1,top3:3,top5:5,top10:10},statisticalEngine:selected.lockedTest,logisticRegression:null,randomForest:null,gradientBoosting:null}),createdAt:now});
@@ -40,14 +41,15 @@ export async function runAnalysisPipeline(prepared?:PreparedAnalysis){
       parameters: JSON.stringify(selected.weights), dataCutoff: rows.at(-1)!.drawDate, now, stats});
 
   }
-  await env.DB.batch([
+  const analysisWrites=await env.DB.batch<{meta?:{rows_written?:number}}>([
     env.DB.prepare("UPDATE v3_engine_versions SET active=(id=?) WHERE active=1 OR id=?").bind(engine.id,engine.id),
     analysisSnapshotWrite(cutoff,inputHash,publicAnalysis),
   ]);
+  logD1WriteAudit("publish_analysis_snapshot",analysisWrites.reduce((n,x)=>n+(x.meta?.rows_written??0),0),{drawCount:draws.length});
   return{status:"ready",sampleSize:draws.length,engineVersion:version,weights:selected.weights,backtest:bt,train:selected.train,validation:selected.validation,lockedTest:selected.lockedTest,predictionTarget:target};
 }
 
-async function evaluateLockedPredictions(drawRows:(typeof lotteryDraws.$inferSelect)[],now:string){const db=getDb(),runs=await db.select().from(predictionRuns),byDate=new Map(drawRows.map(x=>[x.drawDate,x]));for(const run of runs){if(!run.lockedAt)continue;const draw=byDate.get(run.drawDate);if(!draw)continue;const prior=(await db.select().from(predictionResults).where(eq(predictionResults.predictionRunId,run.id)).limit(1))[0];if(prior)continue;const hit=(await db.select().from(predictions).where(and(eq(predictions.runId,run.id),eq(predictions.number,draw.last2))).limit(1))[0];await db.insert(predictionResults).values({predictionRunId:run.id,actualResult:draw.last2,matchedRank:hit?.rank??null,hitTop1:!!hit&&hit.rank<=1,hitTop3:!!hit&&hit.rank<=3,hitTop5:!!hit&&hit.rank<=5,hitTop10:!!hit&&hit.rank<=10,evaluatedAt:now}).onConflictDoNothing({target:predictionResults.predictionRunId})}}
+async function evaluateLockedPredictions(drawRows:(typeof lotteryDraws.$inferSelect)[],now:string){const db=getDb(),runs=await db.select().from(predictionRuns),byDate=new Map(drawRows.map(x=>[x.drawDate,x]));for(const run of runs){if(!run.lockedAt)continue;const draw=byDate.get(run.drawDate);if(!draw)continue;const prior=(await db.select().from(predictionResults).where(eq(predictionResults.predictionRunId,run.id)).limit(1))[0];if(prior)continue;const hit=(await db.select().from(predictions).where(and(eq(predictions.runId,run.id),eq(predictions.number,draw.last2))).limit(1))[0];const saved=await db.insert(predictionResults).values({predictionRunId:run.id,actualResult:draw.last2,matchedRank:hit?.rank??null,hitTop1:!!hit&&hit.rank<=1,hitTop3:!!hit&&hit.rank<=3,hitTop5:!!hit&&hit.rank<=5,hitTop10:!!hit&&hit.rank<=10,evaluatedAt:now}).onConflictDoNothing({target:predictionResults.predictionRunId}).returning({id:predictionResults.id});logD1WriteAudit("evaluate_locked_prediction",saved.length,{drawDate:draw.drawDate})}}
 
 export async function publishLockedPrediction(input: {
   target: string;
@@ -60,7 +62,7 @@ export async function publishLockedPrediction(input: {
   const {target, engineId, parameters, dataCutoff, now, stats} = input;
   if (stats.length !== 100) throw new Error("A prediction requires all 100 ranked numbers");
   // The batch repairs old incomplete runs and leaves previously published runs immutable.
-  await database.batch([
+  const predictionWrites=await database.batch<{meta?:{rows_written?:number}}>([
     database.prepare(`
       INSERT INTO v3_prediction_runs(draw_date,engine_version_id,parameters,data_cutoff,generated_at,locked_at)
       SELECT ?,?,?,?,?,''
@@ -90,11 +92,12 @@ export async function publishLockedPrediction(input: {
         AND NOT EXISTS(SELECT 1 FROM v3_lottery_draws WHERE draw_date=? AND validation_status='valid')
     `).bind(now,target,target),
   ]);
+  logD1WriteAudit("publish_locked_prediction",predictionWrites.reduce((n,x)=>n+(x.meta?.rows_written??0),0),{target});
 }
 
 
 async function saveNumberStatistics(stats:ReturnType<typeof analyzeNumbers>, now:string) {
-  await env.DB.prepare(`
+  const result=await env.DB.prepare(`
     INSERT INTO v3_number_statistics (
       number,period,appearances,recent_appearances,last_seen_draws_ago,average_gap,gap_percentile,
       recent_frequency_score,long_term_frequency_score,gap_score,pair_score,position_score,momentum_score,
@@ -115,5 +118,6 @@ async function saveNumberStatistics(stats:ReturnType<typeof analyzeNumbers>, now
       long_term_frequency_score=excluded.long_term_frequency_score,gap_score=excluded.gap_score,
       pair_score=excluded.pair_score,position_score=excluded.position_score,momentum_score=excluded.momentum_score,
       final_score=excluded.final_score,sample_size=excluded.sample_size,updated_at=excluded.updated_at
-  `).bind(now,JSON.stringify(stats)).run();
+  `).bind(now,JSON.stringify(stats)).run<{meta?:{rows_written?:number}}>();
+  logD1WriteAudit("save_number_statistics",result.meta?.rows_written??0,{count:stats.length});
 }

@@ -42,9 +42,10 @@ test("unchanged scheduled polling and successful historical fetches do not creat
   assert.ok(scheduled.includes("recordScheduledFailure"));
   assert.ok(!scheduled.includes("recordScheduledCheck"));
   assert.ok(!scheduled.includes("recordScheduledFailure(now,startedAt);"));
+  assert.ok(scheduled.includes("recordScheduledSuccess"));
   const importer=read("lib/importer.ts");
-  assert.ok(importer.includes('if(requestType==="latest")await db.insert(providerHealthEvents)'));
-  assert.ok(importer.includes("catch(error){\n    await db.insert(providerHealthEvents)"));
+  assert.ok(importer.includes('if(requestType==="latest"){const saved=await db.insert(providerHealthEvents)'));
+  assert.ok(importer.includes("catch(error){\n    const saved=await db.insert(providerHealthEvents)"));
 });
 test("D1 write audit reads D1 metadata and does not persist its own telemetry",()=>{
   const store=read("lib/full-prize-store.ts");
@@ -53,3 +54,10 @@ test("D1 write audit reads D1 metadata and does not persist its own telemetry",(
   const audit=read("lib/d1-write-audit.ts");
   assert.ok(!audit.includes("env.DB")&&!audit.includes("INSERT INTO")&&!audit.includes("UPDATE ")&&!audit.includes("DELETE FROM"));
 });
+
+test("service worker caches static shell assets only and never caches API or ticket data",()=>{const source=read("public/sw.js");assert.match(source,/thai-lotto-shell-v2/);assert.match(source,/url\.pathname\.startsWith\("\/api\/"\)/);assert.match(source,/STATIC_DESTINATIONS/);assert.match(source,/request\.mode==="navigate"/);assert.match(source,/cache\.put\(request,response\.clone\(\)\)/);assert.match(source,/url\.pathname\.startsWith\("\/api\/"\)\)return/);});
+test("mobile ticket client deduplicates automatic-check effects and batches saved tickets",()=>{const app=read("mobile/App.tsx"),api=read("mobile/api.ts");assert.equal((app.match(/if\(tab==='tickets'\)void checkSavedRef\.current\(\)/g)||[]).length,1);assert.equal((app.match(/AppState\.addEventListener/g)||[]).length,1);assert.match(api,/i\+=50/);assert.match(api,/failedBatches/);});
+test("web saved ticket checker batches requests and sends notification before recording marker",()=>{const app=read("app/my-tickets/my-tickets-client.tsx");assert.match(app,/i\+=50/);assert.ok(app.indexOf("showNotification")<app.indexOf("updateSavedTicketChecks(resultUpdates"));assert.match(app,/getSavedTickets\(\)/);});
+test("web ticket restore validates complete backup before opening a write transaction",()=>{const source=read("lib/ticket-storage.ts");assert.match(source,/rows\.length>5000/);assert.match(source,/ids\.has\(x\.id\)/);assert.ok(source.indexOf("ids.add(x.id)")<source.indexOf('db.transaction(STORE,"readwrite")'));});
+
+test("analysis, prediction and backtest D1 writes emit metadata-based audit records",()=>{const source=read("lib/engine.ts");for(const operation of["publish_analysis_snapshot","publish_locked_prediction","save_number_statistics","evaluate_locked_prediction","save_backtest_results"])assert.ok(source.includes('logD1WriteAudit("'+operation+'"'));assert.match(source,/meta\?\.rows_written/);});
