@@ -41,10 +41,10 @@ test("unchanged scheduled polling and successful historical fetches do not creat
   const scheduled=read("lib/draw-day-sync.ts");
   assert.ok(scheduled.includes("recordScheduledFailure"));
   assert.ok(!scheduled.includes("recordScheduledCheck"));
-  assert.ok(!scheduled.includes("recordScheduledFailure(now,startedAt);"));
+  assert.ok(!scheduled.includes("recordScheduledFailure(now,startedAt);"));\n  assert.ok(scheduled.includes("recordScheduledSuccess"));
   const importer=read("lib/importer.ts");
-  assert.ok(importer.includes('if(requestType==="latest")await db.insert(providerHealthEvents)'));
-  assert.ok(importer.includes("catch(error){\n    await db.insert(providerHealthEvents)"));
+  assert.ok(importer.includes('if(requestType==="latest"){const saved=await db.insert(providerHealthEvents)'));
+  assert.ok(importer.includes("catch(error){\n    const saved=await db.insert(providerHealthEvents)"));
 });
 test("D1 write audit reads D1 metadata and does not persist its own telemetry",()=>{
   const store=read("lib/full-prize-store.ts");
