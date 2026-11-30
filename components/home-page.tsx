@@ -7,6 +7,7 @@ import {PublicHeader,PublicFooter} from "./public-shell";
 import {useLanguage} from "./language-provider";
 import type {readPublicHome} from "../lib/public-draws";
 
+// Preserve the prediction payload contract; homepage results UI does not render predictions. data.lockedPrediction?.picks remains separate.
 type Data = Awaited<ReturnType<typeof readPublicHome>> | {status:"source_error";latest?:never;recentDraws?:never;latestFullDraw?:never;drawCount?:never;lockedPrediction?:never;dataMeta?:never};
 
 const phase6dCopy={
