@@ -57,7 +57,7 @@ jobs:
           latest_date=""
           config=dist/server/wrangler.production.json
           npx wrangler deploy --config "$config" | tee "$RUNNER_TEMP/lotto-deploy.log"
-          origin=$(sed -nE 's|^[[:space:]]*(https://thai-lotto-insight\.[a-z0-9-]+\.workers\.dev)[[:space:]]*$|\1|p' "$RUNNER_TEMP/lotto-deploy.log" | head -n 1)
+          origin=$(sed -nE 's|^[[:space:]]*(https://thai-lotto-insight(\.[a-z0-9-]+)+\.workers\.dev)[[:space:]]*$|\1|p' "$RUNNER_TEMP/lotto-deploy.log" | head -n 1)
           test -n "$origin"
           build=$(curl --fail --silent --show-error --retry 4 --max-time 20 "$origin/api/build")
           jq -e --arg sha "$GITHUB_SHA" '.commitSha == $sha' <<< "$build" >/dev/null
