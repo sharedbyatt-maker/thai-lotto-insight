@@ -375,3 +375,11 @@ footer { overflow-wrap: anywhere; }
 .dark .mobile-app-dock{border-color:#315541;background:rgba(9,24,16,.95)}
 .dark .mobile-app-dock>a,.dark .mobile-dock-more>summary{color:#b4c9bc}
 .dark .mobile-app-dock>a.active,.dark .mobile-dock-more[open]>summary{background:#1b5036;color:#91efb9}
+
+
+/* Ticket scan control: secondary action, clear camera preview and readable status. */
+.ticket-shell button[type="button"]{min-height:2.6rem}
+.ticket-shell video{aspect-ratio:16/9;object-fit:cover}
+.dark .ticket-shell button[type="button"]{border-color:#3b624d!important;background:#183327!important;color:#a7ebc1!important}
+.dark .ticket-shell [role="status"]{border-color:#695a32!important;background:#302817!important;color:#f0d99d!important}
+@media(max-width:480px){.ticket-shell>div:first-child{align-items:flex-start}.ticket-shell button[type="button"]{font-size:.7rem;padding:.55rem .7rem}}
