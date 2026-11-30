@@ -13,7 +13,7 @@ if (!database) throw new Error('The build does not have the required DB binding.
 config.name = 'thai-lotto-insight';
 config.workers_dev = true;
 config.vars = { ...config.vars, THAI_LOTTO_DIRECT_CLOUDFLARE: 'true',
-  APP_BUILD_SHA: process.env.GITHUB_SHA ?? 'unknown',
+  APP_BUILD_SHA: process.env.DEPLOY_SHA ?? process.env.GITHUB_SHA ?? 'unknown',
   APP_DEPLOYMENT_VERSION: process.env.GITHUB_RUN_ID ?? 'unknown' };
 Object.assign(database, { database_name: 'thai-lotto-insight', database_id: databaseId, migrations_dir: '../../drizzle' });
 await writeFile('dist/server/wrangler.production.json', JSON.stringify(config, null, 2) + '\n');

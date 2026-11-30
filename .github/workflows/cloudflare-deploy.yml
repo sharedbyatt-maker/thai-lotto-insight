@@ -1,6 +1,8 @@
 name: Deploy Cloudflare Worker
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -18,18 +20,56 @@ on:
         default: false
 permissions:
   contents: read
-concurrency: thai-lotto-cloudflare-production
+  actions: read
 jobs:
+  preflight:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    outputs:
+      current: ${{ steps.head.outputs.current }}
+    env:
+      DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check that the verified commit is still main
+        id: head
+        run: |
+          set -euo pipefail
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$current" = "$DEPLOY_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Deployment skipped because main has advanced to $current."
+          fi
+      - name: Verify manual deployment passed CI
+        if: steps.head.outputs.current == 'true' && github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+            -f head_sha="$DEPLOY_SHA" -f branch=main -f event=push -f status=success |
+            jq -e --arg sha "$DEPLOY_SHA" 'any(.workflow_runs[]; .head_sha == $sha and .conclusion == "success")' >/dev/null
   deploy:
+    needs: preflight
+    if: needs.preflight.outputs.current == 'true'
+    concurrency: thai-lotto-cloudflare-production
     timeout-minutes: 50
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       LOTTO_D1_ID: ${{ vars.LOTTO_D1_ID }}
-      ENABLE_CRON: ${{ github.event_name == 'push' || inputs.enable_cron }}
+      ENABLE_CRON: ${{ github.event_name == 'workflow_run' || inputs.enable_cron }}
+      DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -46,23 +86,36 @@ jobs:
           if [ "$ENABLE_CRON" != "true" ]; then
             node --input-type=module -e 'import fs from "node:fs"; const path="dist/server/wrangler.production.json"; const config=JSON.parse(fs.readFileSync(path,"utf8")); config.triggers={crons:[]}; fs.writeFileSync(path,JSON.stringify(config,null,2)+"\n")'
           fi
-      - run: npx wrangler d1 migrations apply DB --remote --config dist/server/wrangler.production.json
+      - name: Check that the verified commit is still main
+        id: head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$current" != "$DEPLOY_SHA" ]; then
+            echo "::notice::Deployment skipped because main has advanced to $current."
+            exit 0
+          fi
+          echo "current=true" >> "$GITHUB_OUTPUT"
+      - if: steps.head.outputs.current == 'true'
+        run: npx wrangler d1 migrations apply DB --remote --config dist/server/wrangler.production.json
       - name: Deploy and optionally verify the latest draw
+        if: steps.head.outputs.current == 'true'
         env:
           SEED_LATEST: ${{ inputs.seed_latest }}
           RECOVER_ARCHIVE: ${{ inputs.recover_archive }}
-          AUTOMATIC_DEPLOY: ${{ github.event_name == 'push' }}
+          AUTOMATIC_DEPLOY: ${{ github.event_name == 'workflow_run' }}
         run: |
           set -euo pipefail
-          latest_date=""
           config=dist/server/wrangler.production.json
           npx wrangler deploy --config "$config" | tee "$RUNNER_TEMP/lotto-deploy.log"
           origin=$(sed -nE 's|^[[:space:]]*(https://thai-lotto-insight(\.[a-z0-9-]+)+\.workers\.dev)[[:space:]]*$|\1|p' "$RUNNER_TEMP/lotto-deploy.log" | head -n 1)
           test -n "$origin"
           build=$(curl --fail --silent --show-error --retry 4 --max-time 20 -H "Cache-Control: no-cache" "$origin/api/build?verify=$GITHUB_RUN_ID")
-          if ! jq -e --arg sha "$GITHUB_SHA" '.commitSha == $sha' >/dev/null <<< "$build"; then
+          if ! jq -e --arg sha "$DEPLOY_SHA" '.commitSha == $sha' >/dev/null <<< "$build"; then
             actual=$(jq -r '.commitSha // "unknown"' <<< "$build")
-            echo "::error::Production build verification mismatch. Expected $GITHUB_SHA, received $actual."
+            echo "::error::Production build verification mismatch. Expected $DEPLOY_SHA, received $actual."
             exit 1
           fi
           if [ "$AUTOMATIC_DEPLOY" = "true" ]; then
@@ -82,41 +135,38 @@ jobs:
             if jq -e '.latestFullDraw.completeness != "FULL_PRIZE_SET_VERIFIED"' >/dev/null <<< "$latest"; then
               RECOVER_ARCHIVE=true
             fi
-            latest_date=$(jq -er '.latestFullDraw.drawDate // .latest.drawDate // empty' <<< "$latest" || true)
-            if [ -z "$latest_date" ]; then
-              RECOVER_ARCHIVE=true
-            else
-              check=$(curl --silent --show-error --connect-timeout 10 --max-time 30 -X POST -H "content-type: application/json" -d "$(jq -nc --arg date "$latest_date" '{ticket:"000000",date:$date}')" "$origin/api/check")
-              if ! jq -e --arg date "$latest_date" '.status == "ok" and .result.drawDate == $date' >/dev/null <<< "$check"; then
-                RECOVER_ARCHIVE=true
-              fi
+          fi
+          if [ "$SEED_LATEST" = "true" ] || [ "$RECOVER_ARCHIVE" = "true" ]; then
+            secrets=$(npx wrangler secret list --format json --config "$config")
+            if jq -e 'any(.[]; .name == "SYNC_TOKEN")' >/dev/null <<< "$secrets"; then
+              echo "::error::An admin sync secret already exists."
+              exit 1
+            fi
+            secret=$(openssl rand -hex 32)
+            echo "::add-mask::$secret"
+            printf '%s\n' "$secret" | npx wrangler secret put SYNC_TOKEN --config "$config"
+            cleanup() {
+              curl --fail --silent --show-error -X DELETE -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/thai-lotto-insight/secrets/SYNC_TOKEN" | jq -e '.success' >/dev/null
+            }
+            trap cleanup EXIT
+            if [ "$SEED_LATEST" = "true" ]; then
+              result=$(curl --silent --show-error --connect-timeout 10 --max-time 90 --retry 5 --retry-delay 5 --retry-all-errors --fail-with-body -X POST -H "X-Sync-Token: $secret" "$origin/api/admin/draw-sync")
+              draw=$(jq -er 'select(.status == "imported" or .status == "updated" or .status == "duplicate") | .drawDate' <<< "$result")
+              curl --fail --silent --show-error "$origin/api/results/$draw" | jq -e --arg date "$draw" '.. | objects | select(.drawDate? == $date)' >/dev/null
+              echo "Verified draw $draw at $origin/api/results/$draw"
+            fi
+            if [ "$RECOVER_ARCHIVE" = "true" ]; then
+              SYNC_TOKEN="$secret" bash scripts/recover-cloudflare-archive.sh "$origin"
             fi
           fi
-          if [ "$SEED_LATEST" != "true" ] && [ "$RECOVER_ARCHIVE" != "true" ]; then exit 0; fi
-          secrets=$(npx wrangler secret list --format json --config "$config")
-          if jq -e 'any(.[]; .name == "SYNC_TOKEN")' >/dev/null <<< "$secrets"; then
-            echo "::error::An admin sync secret already exists."
-            exit 1
-          fi
-          secret=$(openssl rand -hex 32)
-          echo "::add-mask::$secret"
-          printf '%s\n' "$secret" | npx wrangler secret put SYNC_TOKEN --config "$config"
-          cleanup() {
-            curl --fail --silent --show-error -X DELETE -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/thai-lotto-insight/secrets/SYNC_TOKEN" | jq -e '.success' >/dev/null
-          }
-          trap cleanup EXIT
-          if [ "$SEED_LATEST" = "true" ]; then
-            result=$(curl --silent --show-error --connect-timeout 10 --max-time 90 --retry 5 --retry-delay 5 --retry-all-errors --fail-with-body -X POST -H "X-Sync-Token: $secret" "$origin/api/admin/draw-sync")
-            draw=$(jq -er 'select(.status == "imported" or .status == "updated" or .status == "duplicate") | .drawDate' <<< "$result")
-            curl --fail --silent --show-error "$origin/api/results/$draw" | jq -e --arg date "$draw" '.. | objects | select(.drawDate? == $date)' >/dev/null
-            echo "Verified draw $draw at $origin/api/results/$draw"
-          fi
-          if [ "$RECOVER_ARCHIVE" = "true" ]; then
-            SYNC_TOKEN="$secret" bash scripts/recover-cloudflare-archive.sh "$origin"
-          fi
-          if [ -n "$latest_date" ]; then
-            check=$(curl --silent --show-error --connect-timeout 10 --max-time 30 -X POST -H "content-type: application/json" -d "$(jq -nc --arg date "$latest_date" '{ticket:"000000",date:$date}')" "$origin/api/check")
-            jq -e --arg date "$latest_date" '.status == "ok" and .result.drawDate == $date' >/dev/null <<< "$check"
-            echo "Production ticket-check smoke test passed for draw $latest_date"
-          fi
-
+          latest=$(curl --fail --silent --show-error --retry 3 --max-time 30 "$origin/api/home?verify=$GITHUB_RUN_ID")
+          latest_date=$(jq -er '.latest.drawDate' <<< "$latest")
+          ticket=$(jq -er '.latest.firstPrize | select(test("^[0-9]{6}$"))' <<< "$latest")
+          curl --fail --silent --show-error --max-time 30 "$origin/api/results/$latest_date?verify=$GITHUB_RUN_ID" |
+            jq -e --arg date "$latest_date" '.. | objects | select(.drawDate? == $date)' >/dev/null
+          curl --fail --silent --show-error --max-time 30 -H "content-type: application/json" \
+            -d "$(jq -nc --arg date "$latest_date" --arg ticket "$ticket" '{ticket:$ticket,date:$date}')" "$origin/api/check" |
+            jq -e --arg date "$latest_date" '.status == "ok" and .result.drawDate == $date and .result.isWinner and any(.result.matchedPrizes[]; .category == "FIRST_PRIZE")' >/dev/null
+          curl --fail --silent --show-error --max-time 30 "$origin/api/prediction-center?section=status" |
+            jq -e '(.drawCount | type == "number") and (.analysisPrepared | type == "boolean")' >/dev/null
+          echo "Production results, ticket checker, and analysis status verified for $latest_date."
