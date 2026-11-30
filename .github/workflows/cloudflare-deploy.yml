@@ -61,6 +61,9 @@ jobs:
           build=$(curl --fail --silent --show-error --retry 4 --max-time 20 "$origin/api/build")
           jq -e --arg sha "$GITHUB_SHA" '.commitSha == $sha' <<< "$build" >/dev/null
           if [ "$AUTOMATIC_DEPLOY" = "true" ]; then
+            analysis_secret=$(node scripts/cloudflare-analysis-token.mjs)
+            echo "::add-mask::$analysis_secret"
+            printf '%s\n' "$analysis_secret" | npx wrangler secret put ANALYSIS_TOKEN --config "$config"
             archive=$(curl --fail --silent --show-error --retry 4 --max-time 20 "$origin/api/results")
             if jq -e '.count < 100' >/dev/null <<< "$archive"; then RECOVER_ARCHIVE=true; fi
           fi
