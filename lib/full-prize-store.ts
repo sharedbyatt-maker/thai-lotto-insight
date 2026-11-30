@@ -87,6 +87,16 @@ export async function getPersistedFullDraw(drawDate:string):Promise<FullPrizeDra
 
 export async function getLatestPersistedFullDraw():Promise<FullPrizeDraw|null>{const row=await db().prepare("SELECT draw_date FROM v3_full_prize_draws WHERE is_active=1 ORDER BY draw_date DESC,id DESC LIMIT 1").first<DrawDateRow>();return row?getPersistedFullDraw(row.draw_date):null}
 
+export async function getLatestPersistedFullDrawAmong(dates: string[]): Promise<FullPrizeDraw | null> {
+  if (!dates.length) return null;
+  const placeholders = dates.map(() => "?").join(",");
+  const latest = await db().prepare(
+    `SELECT draw_date FROM v3_full_prize_draws
+      WHERE is_active=1 AND draw_date IN (${placeholders}) ORDER BY draw_date DESC LIMIT 1`,
+  ).bind(...dates).first<DrawDateRow>();
+  return latest ? getPersistedFullDraw(latest.draw_date) : null;
+}
+
 export async function seedFullPrizeBackfill(): Promise<number> {
   const result = await db().prepare(`
     INSERT OR IGNORE INTO v3_full_prize_backfill(draw_date,status,attempts)

@@ -3,7 +3,7 @@ import {getDb} from "../db";
 import {lotteryDraws, predictionRuns, predictions, syncRuns} from "../db/schema";
 import {MIN_HISTORY} from "./analytics";
 import {publicDataMetadata} from "./freshness";
-import {getPersistedFullDraw} from "./full-prize-store";
+import {getLatestPersistedFullDrawAmong} from "./full-prize-store";
 
 const summary = {
   drawDate: lotteryDraws.drawDate,
@@ -17,7 +17,7 @@ const summary = {
   verificationStatus: lotteryDraws.verificationStatus,
 };
 
-async function lastSuccessfulSync() {
+export async function lastSuccessfulSync() {
   const [sync] = await getDb().select({completedAt: syncRuns.completedAt})
     .from(syncRuns).where(eq(syncRuns.status, "success")).orderBy(desc(syncRuns.id)).limit(1);
   return sync?.completedAt ?? null;
@@ -37,14 +37,16 @@ export async function readPublicResults() {
 
 export async function readPublicHome() {
   const db = getDb();
-  const [latest] = await db.select(summary).from(lotteryDraws).where(eq(lotteryDraws.validationStatus, "valid"))
-    .orderBy(desc(lotteryDraws.drawDate)).limit(1);
-  const drawCount = await db.$count(lotteryDraws, eq(lotteryDraws.validationStatus, "valid"));
-  const recentDraws = await db.select(summary).from(lotteryDraws).where(eq(lotteryDraws.validationStatus, "valid")).orderBy(desc(lotteryDraws.drawDate)).limit(8);
-  const recentFullDraws = await Promise.all(recentDraws.map(draw => getPersistedFullDraw(draw.drawDate))); 
-  const latestFullDraw = recentFullDraws.find((draw): draw is NonNullable<typeof draw> => draw !== null) ?? null;
+  const valid = eq(lotteryDraws.validationStatus, "valid");
+  const [recentDraws, drawCount, lastSync] = await Promise.all([
+    db.select(summary).from(lotteryDraws).where(valid).orderBy(desc(lotteryDraws.drawDate)).limit(8),
+    db.$count(lotteryDraws, valid),
+    lastSuccessfulSync(),
+  ]);
+  const latest = recentDraws[0] ?? null;
+  const latestFullDraw = await getLatestPersistedFullDrawAmong(recentDraws.map(draw => draw.drawDate));
   const dataCutoff = latest?.drawDate ?? null;
-  const dataMeta = publicDataMetadata({dataCutoff, lastSuccessfulSync: await lastSuccessfulSync()});
+  const dataMeta = publicDataMetadata({dataCutoff, lastSuccessfulSync: lastSync});
   const [run] = drawCount >= MIN_HISTORY
     ? await db.select({id: predictionRuns.id}).from(predictionRuns).where(ne(predictionRuns.lockedAt, ""))
       .orderBy(desc(predictionRuns.drawDate)).limit(1)
@@ -53,9 +55,8 @@ export async function readPublicHome() {
     .where(eq(predictions.runId, run.id)).orderBy(predictions.rank).limit(5) : [];
   return {
     status: drawStatus(dataCutoff, dataMeta.freshness.isStale),
-    latest: latest ?? null,
+    latest,
     recentDraws,
-    recentFullDraws,
     latestFullDraw,
     drawCount,
     lockedPrediction: picks.length ? {picks} : null,

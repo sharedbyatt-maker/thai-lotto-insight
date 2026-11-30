@@ -1,12 +1,12 @@
 import { bangkokDate, nextDrawDate } from "./draw-calendar";
-import {and,desc,eq,sql} from "drizzle-orm";
+import {and,eq,sql} from "drizzle-orm";
 import {env} from "cloudflare:workers";
 import {getDb} from "../db";
 import {backtestResults,backtestRuns,engineVersions,lotteryDraws,mlRuns,optimizerRuns,predictionResults,predictionRuns,predictions} from "../db/schema";
 import {analyzeNumbers,Draw,MIN_HISTORY} from "./analytics";
 import {backtestStatisticalReport} from "./optimizer";
-import {analysisInputHash, prepareAnalysis, type PreparedAnalysis} from "./prepare-analysis";
-import {saveAnalysisSnapshot} from "./analysis-snapshot";
+import {ANALYSIS_ALGORITHM_VERSION, analysisEngineVersion, analysisInputHash, prepareAnalysis, type PreparedAnalysis} from "./prepare-analysis";
+import {analysisSnapshotWrite} from "./analysis-snapshot";
 
 export const ML_MINIMUM_DRAWS=500;
 function range(draws:Draw[],idx:number[]){return idx.length?`${draws[idx[0]].drawDate}..${draws[idx.at(-1)!].drawDate}`:"none"}
@@ -14,14 +14,15 @@ function range(draws:Draw[],idx:number[]){return idx.length?`${draws[idx[0]].dra
 export async function runAnalysisPipeline(prepared?:PreparedAnalysis){
   const db=getDb(),rows=await db.select().from(lotteryDraws).where(eq(lotteryDraws.validationStatus,"valid")).orderBy(lotteryDraws.drawDate),draws=rows.map(({drawDate,last2,firstPrize})=>({drawDate,last2,firstPrize}));
   if(draws.length<MIN_HISTORY)return{status:"insufficient_data",sampleSize:draws.length,minimum:MIN_HISTORY};
-  if (!prepared && process.env.THAI_LOTTO_DIRECT_CLOUDFLARE==="true") return {status:"queued",sampleSize:draws.length};
-  if (prepared && prepared.inputHash!==await analysisInputHash(draws)) return {status:"input_changed",sampleSize:draws.length};
-  const {selected, stats, backtest:bt, publicAnalysis} = prepared ?? await prepareAnalysis(draws);
-  const now=new Date().toISOString(),version=`v3.1-stat-${rows.at(-1)!.drawDate}-n${rows.length}`;
-  await db.update(engineVersions).set({active:false}).where(eq(engineVersions.active,true));
+  if (!prepared && (env.THAI_LOTTO_DIRECT_CLOUDFLARE==="true" || process.env.THAI_LOTTO_DIRECT_CLOUDFLARE==="true")) return {status:"queued",sampleSize:draws.length};
+  if (prepared && (prepared.algorithmVersion !== ANALYSIS_ALGORITHM_VERSION || prepared.inputHash !== await analysisInputHash(draws))) {
+    return {status:"input_changed",sampleSize:draws.length};
+  }
+  const {inputHash, selected, stats, backtest:bt, publicAnalysis} = prepared ?? await prepareAnalysis(draws);
+  const cutoff = rows.at(-1)!.drawDate;
+  const now = new Date().toISOString(), version = analysisEngineVersion(cutoff,rows.length,inputHash);
   let engine=(await db.select().from(engineVersions).where(eq(engineVersions.version,version)).limit(1))[0];
-  if(!engine)[engine]=await db.insert(engineVersions).values({version,parameters:JSON.stringify(selected.weights),description:"Chronological train/validation selection with one locked-test evaluation",active:true,createdAt:now}).returning();
-  else await db.update(engineVersions).set({active:true,parameters:JSON.stringify(selected.weights)}).where(eq(engineVersions.id,engine.id));
+  if(!engine)[engine]=await db.insert(engineVersions).values({version,parameters:JSON.stringify(selected.weights),description:"Chronological train/validation selection with one locked-test evaluation",active:false,createdAt:now}).returning();
   const existingOpt=(await db.select().from(optimizerRuns).where(eq(optimizerRuns.engineVersionId,engine.id)).limit(1))[0];
   if(!existingOpt)await db.insert(optimizerRuns).values({engineVersionId:engine.id,weights:JSON.stringify(selected.weights),trainRange:range(draws,selected.split.train),trainCount:selected.train.sampleSize,validationRange:range(draws,selected.split.validation),validationCount:selected.validation.sampleSize,lockedTestRange:range(draws,selected.split.lockedTest),lockedTestCount:selected.lockedTest.sampleSize,trainMetrics:JSON.stringify(selected.train),validationMetrics:JSON.stringify(selected.validation),lockedTestMetrics:JSON.stringify(selected.lockedTest),createdAt:now});
   await saveNumberStatistics(stats,now);
@@ -29,8 +30,9 @@ export async function runAnalysisPipeline(prepared?:PreparedAnalysis){
   if(!backtest&&bt.sampleSize)[backtest]=await db.insert(backtestRuns).values({engineVersionId:engine.id,startDate:bt.startDate!,endDate:bt.endDate!,sampleSize:bt.sampleSize,top1Rate:bt.top1.rate,top3Rate:bt.top3.rate,top5Rate:bt.top5.rate,top10Rate:bt.top10.rate,splitMetadata:JSON.stringify({...backtestStatisticalReport(bt), model: "fixed_default_weights"}),createdAt:now}).returning();
   else if(backtest)await db.update(backtestRuns).set({splitMetadata:JSON.stringify({...backtestStatisticalReport(bt), model: "fixed_default_weights"})}).where(eq(backtestRuns.id,backtest.id));
   if(backtest){const resultCount=(await db.select({count:sql<number>`count(*)`}).from(backtestResults).where(eq(backtestResults.backtestRunId,backtest.id)))[0]?.count??0;if(resultCount<bt.rows.length){for(let i=resultCount;i<bt.rows.length;i+=10)await db.insert(backtestResults).values(bt.rows.slice(i,i+10).map(x=>({backtestRunId:backtest.id,drawDate:x.drawDate,dataCutoff:x.dataCutoff,actualResult:x.actual,rank:x.rank,topPicks:JSON.stringify(x.topPicks)})))}}
-  const lastMl=(await db.select().from(mlRuns).orderBy(desc(mlRuns.id)).limit(1))[0];
-  if(!lastMl||lastMl.sampleSize!==draws.length)await db.insert(mlRuns).values({status:draws.length<ML_MINIMUM_DRAWS?"scientifically_unjustified":"experimental_not_promoted",reason:draws.length<ML_MINIMUM_DRAWS?`Fewer than ${ML_MINIMUM_DRAWS} draws gives fewer than five observations per 00–99 class on average; ML comparison would be unstable.`:"ML models require a separate reproducible training implementation before promotion.",minimumRequired:ML_MINIMUM_DRAWS,sampleSize:draws.length,splitMetadata:JSON.stringify({train:range(draws,selected.split.train),validation:range(draws,selected.split.validation),lockedTest:range(draws,selected.split.lockedTest),chronological:true,randomShuffle:false}),results:JSON.stringify({randomBaseline:{top1:1,top3:3,top5:5,top10:10},statisticalEngine:selected.lockedTest,logisticRegression:null,randomForest:null,gradientBoosting:null}),createdAt:now});
+  const splitMetadata=JSON.stringify({train:range(draws,selected.split.train),validation:range(draws,selected.split.validation),lockedTest:range(draws,selected.split.lockedTest),chronological:true,randomShuffle:false,inputHash,algorithmVersion:ANALYSIS_ALGORITHM_VERSION});
+  const lastMl=(await db.select().from(mlRuns).where(eq(mlRuns.splitMetadata,splitMetadata)).limit(1))[0];
+  if(!lastMl)await db.insert(mlRuns).values({status:draws.length<ML_MINIMUM_DRAWS?"scientifically_unjustified":"experimental_not_promoted",reason:draws.length<ML_MINIMUM_DRAWS?`Fewer than ${ML_MINIMUM_DRAWS} draws gives fewer than five observations per 00–99 class on average; ML comparison would be unstable.`:"ML models require a separate reproducible training implementation before promotion.",minimumRequired:ML_MINIMUM_DRAWS,sampleSize:draws.length,splitMetadata,results:JSON.stringify({randomBaseline:{top1:1,top3:3,top5:5,top10:10},statisticalEngine:selected.lockedTest,logisticRegression:null,randomForest:null,gradientBoosting:null}),createdAt:now});
   await evaluateLockedPredictions(rows,now);
   const target=nextDrawDate(rows.at(-1)!.drawDate);
   if(target && target>bangkokDate()){
@@ -38,7 +40,10 @@ export async function runAnalysisPipeline(prepared?:PreparedAnalysis){
       parameters: JSON.stringify(selected.weights), dataCutoff: rows.at(-1)!.drawDate, now, stats});
 
   }
-  await saveAnalysisSnapshot(draws,publicAnalysis);
+  await env.DB.batch([
+    env.DB.prepare("UPDATE v3_engine_versions SET active=(id=?) WHERE active=1 OR id=?").bind(engine.id,engine.id),
+    analysisSnapshotWrite(cutoff,inputHash,publicAnalysis),
+  ]);
   return{status:"ready",sampleSize:draws.length,engineVersion:version,weights:selected.weights,backtest:bt,train:selected.train,validation:selected.validation,lockedTest:selected.lockedTest,predictionTarget:target};
 }
 

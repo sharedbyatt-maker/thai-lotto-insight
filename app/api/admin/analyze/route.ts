@@ -1,3 +1,4 @@
+import {env} from "cloudflare:workers";
 import {runAnalysisPipeline} from "../../../../lib/engine";
 import {requireAdminApi,unauthorized} from "../../../../lib/admin-auth";
 import {isAdminAuthorized} from "../../../../lib/admin-authorization";
@@ -8,7 +9,7 @@ export const dynamic="force-dynamic";
 
 export async function POST(request: Request) {
   const isPrepared = request.headers.get("content-type")?.split(";")[0] === "application/json";
-  const isRunner = isPrepared && isAdminAuthorized(request,null,{SYNC_TOKEN:process.env.ANALYSIS_TOKEN});
+  const isRunner = isPrepared && isAdminAuthorized(request,null,{SYNC_TOKEN:env.ANALYSIS_TOKEN??process.env.ANALYSIS_TOKEN});
   if (!isRunner && !await requireAdminApi(request)) return unauthorized();
   const owner = await acquireJobLock("analysis");
   if (!owner) return Response.json({status:"busy",message:"Analysis is already running"},{status:409});

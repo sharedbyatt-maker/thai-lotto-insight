@@ -6,8 +6,15 @@ import {runPatternLab} from "./pattern-lab";
 
 export type VerifiedResult = {drawDate:string; last2:string; firstPrize:string};
 
-export function analysisSnapshotKey(count:number) {
-  return `prepared-analysis-v1:${count}`;
+// Bump when analysis inputs, scoring algorithms, or the stored payload change.
+export const ANALYSIS_ALGORITHM_VERSION = "v3.1-stat-r2";
+
+export function analysisSnapshotKey(inputHash: string) {
+  return `prepared-analysis:${ANALYSIS_ALGORITHM_VERSION}:${inputHash}`;
+}
+
+export function analysisEngineVersion(cutoff: string, count: number, inputHash: string) {
+  return `${ANALYSIS_ALGORITHM_VERSION}-${cutoff}-n${count}-${inputHash}`;
 }
 
 export async function analysisInputHash(draws:VerifiedResult[]) {
@@ -31,6 +38,7 @@ export async function prepareAnalysis(draws:VerifiedResult[]) {
   const selected = selectWeights(draws);
   return {
     inputHash: await analysisInputHash(draws),
+    algorithmVersion: ANALYSIS_ALGORITHM_VERSION,
     selected,
     stats: analyzeNumbers(draws,selected.weights),
     backtest: walkForwardBacktest(draws,MIN_HISTORY),
