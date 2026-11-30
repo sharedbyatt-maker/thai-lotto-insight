@@ -9,7 +9,7 @@ call() {
   shift
   curl --silent --show-error --fail-with-body --connect-timeout 15 --max-time 100 \
     --retry 3 --retry-delay 3 --retry-all-errors \
-    -H "Authorization: Bearer $SYNC_TOKEN" "$@" "$origin/api/admin/$path"
+    -H "X-Sync-Token: $SYNC_TOKEN" "$@" "$origin/api/admin/$path"
 }
 
 for ((batch=1; batch<=160; batch++)); do
