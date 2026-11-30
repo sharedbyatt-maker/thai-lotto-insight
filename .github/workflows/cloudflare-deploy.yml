@@ -54,6 +54,7 @@ jobs:
           AUTOMATIC_DEPLOY: ${{ github.event_name == 'push' }}
         run: |
           set -euo pipefail
+          latest_date=""
           config=dist/server/wrangler.production.json
           npx wrangler deploy --config "$config" | tee "$RUNNER_TEMP/lotto-deploy.log"
           origin=$(sed -nE 's|^[[:space:]]*(https://thai-lotto-insight\.[a-z0-9-]+\.workers\.dev)[[:space:]]*$|\1|p' "$RUNNER_TEMP/lotto-deploy.log" | head -n 1)
@@ -77,6 +78,15 @@ jobs:
             if jq -e '.latestFullDraw.completeness != "FULL_PRIZE_SET_VERIFIED"' >/dev/null <<< "$latest"; then
               RECOVER_ARCHIVE=true
             fi
+            latest_date=$(jq -er '.latestFullDraw.drawDate // .latest.drawDate // empty' <<< "$latest" || true)
+            if [ -z "$latest_date" ]; then
+              RECOVER_ARCHIVE=true
+            else
+              check=$(curl --silent --show-error --connect-timeout 10 --max-time 30 -X POST -H "content-type: application/json" -d "$(jq -nc --arg date "$latest_date" '{ticket:"000000",date:$date}')" "$origin/api/check")
+              if ! jq -e --arg date "$latest_date" '.status == "ok" and .result.drawDate == $date' >/dev/null <<< "$check"; then
+                RECOVER_ARCHIVE=true
+              fi
+            fi
           fi
           if [ "$SEED_LATEST" != "true" ] && [ "$RECOVER_ARCHIVE" != "true" ]; then exit 0; fi
           secrets=$(npx wrangler secret list --format json --config "$config")
@@ -97,5 +107,10 @@ jobs:
           echo "Verified draw $draw at $origin/api/results/$draw"
           if [ "$RECOVER_ARCHIVE" = "true" ]; then
             SYNC_TOKEN="$secret" bash scripts/recover-cloudflare-archive.sh "$origin"
+          fi
+          if [ -n "$latest_date" ]; then
+            check=$(curl --silent --show-error --connect-timeout 10 --max-time 30 -X POST -H "content-type: application/json" -d "$(jq -nc --arg date "$latest_date" '{ticket:"000000",date:$date}')" "$origin/api/check")
+            jq -e --arg date "$latest_date" '.status == "ok" and .result.drawDate == $date' >/dev/null <<< "$check"
+            echo "Production ticket-check smoke test passed for draw $latest_date"
           fi
 
