@@ -17,7 +17,9 @@ function Main(){
  async function refreshSaved(){try{setSaved(await loadSavedTickets());setStorageError('')}catch{setStorageError('ဒီဖုန်းထဲက လက်မှတ်စာရင်းကို ဖတ်မရသေးပါ။')}}
  async function fetchResults(){try{setData(await loadResults());setLoadError('')}catch{setLoadError('ရလဒ် ရယူလို့မရသေးပါ။ ပြန်စမ်းကြည့်ပါ။')}finally{setLoading(false)}}
  useEffect(()=>{void Promise.resolve().then(()=>{void fetchResults();void refreshSaved()})},[]);
- const checkSavedRef=useRef(checkSaved);checkSavedRef.current=checkSaved;
+ const checkSavedRef=useRef<()=>Promise<void>>(async()=>{});useEffect(()=>{checkSavedRef.current=checkSaved},[checkSaved]);
+ useEffect(()=>{if(tab==='tickets')void checkSavedRef.current()},[tab]);
+ useEffect(()=>{const sub=AppState.addEventListener('change',state=>{if(state==='active'&&tab==='tickets')void checkSavedRef.current()});return()=>sub.remove()},[tab]);
  useEffect(()=>{if(tab==='tickets')void checkSavedRef.current()},[tab]);
  useEffect(()=>{const sub=AppState.addEventListener('change',state=>{if(state==='active'&&tab==='tickets')void checkSavedRef.current()});return()=>sub.remove()},[tab]);
  async function save(){if(!/^\d{6}$/.test(ticket)||(date&&!/^\d{4}-\d{2}-\d{2}$/.test(date))){setCheckError('ထီနံပါတ် ၆ လုံးနဲ့ ရက်စွဲကို YYYY-MM-DD ပုံစံ ထည့်ပါ။');return}try{setSaved(await addSavedTicket({ticketNumber:ticket,drawDate:date||undefined}));setCheckError('ဒီဖုန်းထဲမှာ သိမ်းပြီးပါပြီ။')}catch{setCheckError('လက်မှတ် သိမ်းမရသေးပါ။')}}
