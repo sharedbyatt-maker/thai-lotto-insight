@@ -205,3 +205,49 @@ footer { overflow-wrap: anywhere; }
   .home-orb, .floating-proof, .home-sticky-cta, .loading-grid i, .home-skeleton i, .prediction-loading { animation: none !important; }
   .latest-draw-glass, .home-glass-card, .home-primary, .home-secondary, .home-sticky-cta a, .primary, .secondary, .ghost-button, .archive-row, .stat-card, .score-row { transition: none !important; }
 }
+
+
+/* Six-point UX refinement: fewer choices first, advanced tools remain reachable. */
+.nav-more { position: relative; margin-left: auto; flex: 0 0 auto; }
+.nav-more > summary { list-style: none; cursor: pointer; min-height: 2.5rem; display: inline-flex; align-items: center; gap: .45rem; padding: .55rem .9rem; border: 1px solid var(--ui-border); border-radius: .75rem; background: #fff; color: #29483a; font-weight: 800; }
+.nav-more > summary::-webkit-details-marker { display: none; }
+.nav-more[open] > summary { border-color: #8bb9a0; background: #f0f8f3; }
+.nav-more-panel { position: absolute; z-index: 60; top: calc(100% + .5rem); right: 0; display: grid; min-width: 13rem; gap: .2rem; padding: .45rem; border: 1px solid var(--ui-border); border-radius: .9rem; background: #fff; box-shadow: 0 16px 40px rgba(18,59,46,.14); }
+.nav-more-panel a { padding: .7rem .8rem; border-radius: .55rem; color: #29483a; font-size: .85rem; font-weight: 700; }
+.nav-more-panel a:hover, .nav-more-panel a:focus-visible { background: #f0f8f3; }
+.home-core-tools { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.home-secondary-tools { display:flex; flex-wrap:wrap; justify-content:center; gap:.6rem; max-width:72rem; margin:0 auto 2rem; padding:0 1rem; }
+.home-secondary-tools a { display:inline-flex; align-items:center; gap:.45rem; padding:.65rem .85rem; border:1px solid var(--ui-border); border-radius:.7rem; background:#fff; color:#476052; font-size:.8rem; font-weight:750; }
+.home-secondary-tools a:hover { border-color:#9fc5ae; color:#0b6b46; }
+.ticket-input { min-height:4.2rem; font-size:clamp(1.8rem,5vw,2.5rem) !important; letter-spacing:.18em; text-align:center; font-variant-numeric:tabular-nums; }
+.ticket-shell .primary { min-width:9rem; font-weight:900; }
+.stat-card { min-height:0 !important; padding:1.15rem !important; }
+.stat-card:hover { transform:translateY(-2px); }
+.prediction-section-nav { position:sticky; top:7.1rem; z-index:15; display:flex; flex-wrap:nowrap !important; overflow-x:auto; gap:.45rem !important; padding:.55rem !important; border:1px solid var(--ui-border); border-radius:.9rem; background:rgba(255,255,255,.96); box-shadow:0 5px 18px rgba(18,59,46,.06); scrollbar-width:thin; }
+.prediction-section-nav a { flex:0 0 auto; white-space:nowrap; padding:.55rem .75rem; border-radius:.65rem; background:#f2f6f3; font-size:.78rem; font-weight:800; }
+.prediction-section-nav a:hover { background:#e4f1e9; }
+.evidence-disclosure { align-items:flex-start; border-radius:1rem !important; }
+@media (max-width:760px) {
+ .premium-home-inner { grid-template-columns:minmax(0,1fr); gap:1rem; padding:1.5rem 1rem 2rem; }
+ .home-hero-copy h1 { font-size:clamp(2.1rem,9vw,3.2rem); }
+ .home-hero-actions { display:grid; grid-template-columns:1fr; }
+ .home-primary,.home-secondary { justify-content:center; min-height:3.15rem; }
+ .home-trust { display:grid; grid-template-columns:1fr; gap:.45rem; }
+ .latest-draw-stage { padding-top:.3rem; }
+ .home-explore-head { padding-top:1.6rem; }
+ .home-core-tools { grid-template-columns:minmax(0,1fr); }
+ .home-glass-card { min-height:0 !important; }
+ .home-secondary-tools { justify-content:flex-start; }
+ .public-header > div { padding-inline:.75rem; }
+ .public-header .header-controls { gap:.3rem; }
+ .theme-control button span { display:none; }
+ .nav-scroll { gap:.25rem !important; }
+ .nav-scroll > a { padding-inline:.7rem !important; }
+ .nav-more > summary { padding-inline:.7rem; }
+ .ticket-shell { padding:1rem !important; }
+ .ticket-input { min-height:3.8rem; }
+ .prediction-section-nav { top:6.8rem; }
+}
+@media (prefers-reduced-motion:reduce) {
+ .home-glass-card,.stat-card,.nav-more-panel a { transition:none !important; }
+}
