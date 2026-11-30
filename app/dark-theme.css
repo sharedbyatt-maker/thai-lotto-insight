@@ -11,3 +11,39 @@
 .dark .skip-link{background:#edf5f0;color:#0b5f40}.dark .offline-banner{border-color:#69572f;background:#302817;color:#e8cb82}.dark .platform-state{background:radial-gradient(circle at 70% 10%,rgba(27,155,101,.12),transparent 28%),#0b1712;color:#edf5f0}.dark .platform-state>span{background:#15382a;color:#83d5ad}.dark .platform-state p{color:#a8b9b0}.dark .platform-state a{border-color:#315044;background:#11231b;color:#dce9e2}.dark .platform-loading{color:#edf5f0}.dark .loading-brand i,.dark .platform-loading section i{background:#1c3429}.dark .loading-grid i{background:linear-gradient(90deg,#14271f,#203a2e,#14271f);background-size:200% 100%}
 .dark .prediction-pick-card header>a{color:#f4faf7}.dark .prediction-pick-card header>strong{color:#5fd49d}.dark .prediction-pick-card header>strong small{color:#a9bbb1}.dark .prediction-pick-card h3,.dark .prediction-reasons strong{color:#edf5f0}.dark .prediction-reasons span{color:#b5c7bd}.dark .prediction-detail-link{color:#69d4a0}.dark .prediction-detail-link:hover{color:#a0ebc5}
 .dark .challenger-panel{border-color:#66542b!important;background:linear-gradient(145deg,#261f13,#11231b)!important}.dark .challenger-disclaimer{color:#e1c886}.dark .challenger-meta span{background:#332817;color:#ead08a}
+
+
+/* Contrast and surface corrections for the ticket checker and shared public pages. */
+.dark .hero{background:radial-gradient(circle at 86% 10%,rgba(27,141,92,.12) 0,transparent 30%),radial-gradient(circle at 10% 0%,rgba(200,154,53,.08) 0,transparent 26%),linear-gradient(180deg,#0b1712 0%,#10231a 100%)!important;color:#edf5f0!important}
+.dark .hero h1,.dark .hero h2,.dark .hero h3,.dark .hero label,.dark .hero strong,.dark .hero b{color:#f1f8f4!important}
+.dark .hero p,.dark .hero li,.dark .hero small,.dark .hero span:not(.badge):not(.pill):not(.section-eyebrow){color:#b9cbc1!important}
+.dark .hero .section-eyebrow{color:#6cdaa5!important}
+.dark .ticket-shell{border-color:#315345!important;background:linear-gradient(160deg,#12271e 0%,#0e1e17 100%)!important;color:#f1f8f4!important;box-shadow:0 24px 65px rgba(0,0,0,.38)!important}
+.dark .ticket-shell label,.dark .ticket-shell>div>label{color:#f1f8f4!important}
+.dark .ticket-shell input,.dark .ticket-shell input[type=date]{border-color:#3b5d4c!important;background:#091710!important;color:#f3faf6!important;color-scheme:dark}
+.dark .ticket-shell input::placeholder{color:#91a99b!important;opacity:1}
+.dark .ticket-shell #ticket-help,.dark .ticket-shell p,.dark .ticket-shell .text-xs{color:#b4c9bd!important}
+.dark .ticket-shell .badge-gold{border-color:#76633a!important;background:#332a18!important;color:#f0d28a!important}
+.dark .winner-card{border-color:#347452!important;background:linear-gradient(145deg,#123b2a,#10251b)!important;color:#effaf3!important}
+.dark .winner-card p,.dark .winner-card small{color:#bdd5c7!important}
+.dark .public-header .nav-scroll{border-color:#29453a!important}
+.dark .public-header .nav-primary-link{background:#167b53!important;color:#fff!important}
+.dark .public-header .nav-secondary-link{color:#d0ded6!important}
+.dark .public-header .nav-secondary-link:hover{background:#1a382a!important;color:#7be0ad!important}
+.dark .nav-more>summary{border-color:#365647!important;background:#142a20!important;color:#e5f3eb!important}
+.dark .nav-more[open]>summary{border-color:#4b9a70!important;background:#1b3c2b!important;color:#a6edc5!important}
+.dark .nav-more-panel{border-color:#365647!important;background:#10231a!important;box-shadow:0 18px 44px rgba(0,0,0,.45)!important}
+.dark .nav-more-panel a{color:#dcebe2!important}
+.dark .nav-more-panel a:hover,.dark .nav-more-panel a:focus-visible{background:#1b3a2b!important;color:#83e0b0!important}
+.dark .public-header .nav-scroll a:focus-visible,.dark .nav-more summary:focus-visible{outline:2px solid #70d6a1;outline-offset:2px}
+@media(max-width:720px){
+ .public-header .nav-scroll{gap:.4rem!important;overflow-x:auto;padding-block:.65rem!important}
+ .public-header .nav-primary-link,.public-header .nav-secondary-link{padding:.65rem .9rem!important}
+ .nav-more-panel{left:0;right:auto}
+}
+@media(max-width:440px){
+ .public-header>div>div:first-child{align-items:center!important;flex-direction:row!important}
+ .public-header .header-controls{align-items:center!important;flex-direction:row!important}
+ .public-header .nav-scroll{justify-content:flex-start}
+ .nav-more>summary{padding:.65rem .8rem}
+}
