@@ -15,7 +15,7 @@ function Main(){
  const [selected,setSelected]=useState<Draw>(),[saved,setSaved]=useState<SavedTicket[]>([]),[storageError,setStorageError]=useState('');
  async function refreshSaved(){try{setSaved(await loadSavedTickets());setStorageError('')}catch{setStorageError('ဒီဖုန်းထဲက လက်မှတ်စာရင်းကို ဖတ်မရသေးပါ။')}}
  async function fetchResults(){try{setData(await loadResults());setLoadError('')}catch{setLoadError('ရလဒ် ရယူလို့မရသေးပါ။ ပြန်စမ်းကြည့်ပါ။')}finally{setLoading(false)}}
- useEffect(()=>{void fetchResults();void refreshSaved()},[]);
+ useEffect(()=>{void Promise.resolve().then(()=>{void fetchResults();void refreshSaved()})},[]);
  async function save(){if(!/^\d{6}$/.test(ticket)||(date&&!/^\d{4}-\d{2}-\d{2}$/.test(date))){setCheckError('ထီနံပါတ် ၆ လုံးနဲ့ ရက်စွဲကို YYYY-MM-DD ပုံစံ ထည့်ပါ။');return}try{setSaved(await addSavedTicket({ticketNumber:ticket,drawDate:date||undefined}));setCheckError('ဒီဖုန်းထဲမှာ သိမ်းပြီးပါပြီ။')}catch{setCheckError('လက်မှတ် သိမ်းမရသေးပါ။')}}
  async function remove(id:string){try{setSaved(await deleteSavedTicket(id))}catch{setStorageError('လက်မှတ်ကို ဖျက်မရသေးပါ။')}}
  async function submit(){setMatch(undefined);if(!/^\d{6}$/.test(ticket)||(date&&!/^\d{4}-\d{2}-\d{2}$/.test(date))){setCheckError('ထီနံပါတ် ၆ လုံးနဲ့ ရက်စွဲကို YYYY-MM-DD ပုံစံ ထည့်ပါ။');return}setCheckError('');setChecking(true);try{setMatch(await checkTicket(ticket,date))}catch(e){setCheckError(e instanceof Error?e.message:'ထီလက်မှတ် စစ်လို့မရသေးပါ။')}finally{setChecking(false)}}
