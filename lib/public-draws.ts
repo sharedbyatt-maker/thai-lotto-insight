@@ -39,6 +39,7 @@ export async function readPublicHome() {
   const [latest] = await db.select(summary).from(lotteryDraws).where(eq(lotteryDraws.validationStatus, "valid"))
     .orderBy(desc(lotteryDraws.drawDate)).limit(1);
   const drawCount = await db.$count(lotteryDraws, eq(lotteryDraws.validationStatus, "valid"));
+  const recentDraws = await db.select(summary).from(lotteryDraws).where(eq(lotteryDraws.validationStatus, "valid")).orderBy(desc(lotteryDraws.drawDate)).limit(8);
   const dataCutoff = latest?.drawDate ?? null;
   const dataMeta = publicDataMetadata({dataCutoff, lastSuccessfulSync: await lastSuccessfulSync()});
   const [run] = drawCount >= MIN_HISTORY
@@ -50,6 +51,7 @@ export async function readPublicHome() {
   return {
     status: drawStatus(dataCutoff, dataMeta.freshness.isStale),
     latest: latest ?? null,
+    recentDraws,
     drawCount,
     lockedPrediction: picks.length ? {picks} : null,
     dataMeta,
