@@ -1,3 +1,3 @@
-import{publicBuildInfo}from"../../../lib/build-info";
+import{env}from"cloudflare:workers";import{publicBuildInfo}from"../../../lib/build-info";
 export const dynamic="force-dynamic";
-export async function GET(){return Response.json(publicBuildInfo(),{headers:{"Cache-Control":"public, max-age=60"}})}
+export async function GET(){return Response.json(publicBuildInfo({APP_BUILD_SHA:env.APP_BUILD_SHA??process.env.APP_BUILD_SHA,APP_DEPLOYMENT_VERSION:env.APP_DEPLOYMENT_VERSION??process.env.APP_DEPLOYMENT_VERSION}),{headers:{"Cache-Control":"public, max-age=60"}})}
