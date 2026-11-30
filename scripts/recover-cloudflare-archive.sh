@@ -21,6 +21,10 @@ call() {
       printf '%s' "$body"
       return 0
     fi
+    if grep -Eqi "D1_ERROR:.*daily row write limit|exceeded D1.s free tier daily row write limit" <<< "$body"; then
+      printf "::error::Cloudflare D1 daily row-write quota is exhausted. Stop now; retrying cannot help and would waste requests.\n" >&2
+      return 1
+    fi
     if (( attempt < 4 )); then sleep 3; fi
   done
   printf '::error::Archive recovery endpoint %s returned HTTP %s. Response: %s\n' "$path" "$status" "$body" >&2
