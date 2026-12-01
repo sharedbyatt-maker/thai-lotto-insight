@@ -3,7 +3,9 @@ import {isAdminAuthorized} from "./admin-authorization";
 
 export const ADMIN_SESSION_COOKIE="__Host-tl_admin_session";
 export const ADMIN_SESSION_SECONDS=12*60*60;
-const PASSWORD_ITERATIONS=310_000;
+// Cloudflare Workers WebCrypto rejects PBKDF2 iteration counts above 100,000.
+// Keep this at the runtime-supported ceiling; the stored per-user value is used for verification.
+const PASSWORD_ITERATIONS=100_000;
 const encoder=new TextEncoder();
 type AdminRow={id:string;email:string;password_hash:string;password_salt:string;password_iterations:number};
 export type AdminSession={id:string;email:string;sessionId:string};
