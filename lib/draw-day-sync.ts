@@ -93,6 +93,7 @@ export async function runDrawDaySync(now = new Date(), force = false) {
       ORDER BY d.draw_date DESC LIMIT 1
     `).first<{draw_date:string;source_name:string;verification_status:string;completeness:string|null;entry_count:number}>();
     const alreadyComplete = latest && latest.draw_date === targetDate &&
+      latest.source_name === "Government Lottery Office (GLO)" && latest.verification_status === "api_validated" &&
       latest.completeness === "FULL_PRIZE_SET_VERIFIED" && latest.entry_count === 173;
     if (latest && (latest.draw_date > targetDate || alreadyComplete)) {
       return {status:"already_synced",drawDate:targetDate,latestStoredDraw:latest.draw_date};
