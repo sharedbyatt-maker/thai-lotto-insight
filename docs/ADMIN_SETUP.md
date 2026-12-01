@@ -29,3 +29,31 @@ If the password is lost after the bootstrap secret has been removed, restore acc
 - For visitors in regions where Google requires a certified Consent Management Platform, configure an approved Google-certified CMP before enabling AdSense. The site's basic cookie preference is not represented as a Google-certified CMP.
 - Impression/click events are not written individually to D1, avoiding per-view write amplification and daily quota exhaustion.
 - Ads are globally disabled by default. Create campaigns and explicitly enable the provider and master switch after reviewing the live placements.
+
+## Push notifications (Firebase Cloud Messaging)
+
+The push system uses Firebase Cloud Messaging for web and Android tokens. The database stores device tokens and campaign delivery counts. Users must explicitly opt in on the website or install an Android app build that registers its FCM token. A browser being closed is supported by the Firebase service worker; delivery still depends on browser/OS notification permissions and device connectivity.
+
+In **Admin → Push notifications → Firebase connection**, paste the following Firebase web-app configuration values (they are public web-client configuration, not server secrets):
+- `FIREBASE_API_KEY`
+- `FIREBASE_AUTH_DOMAIN`
+- `FIREBASE_PROJECT_ID`
+- `FIREBASE_STORAGE_BUCKET` (optional)
+- `FIREBASE_MESSAGING_SENDER_ID`
+- `FIREBASE_APP_ID`
+- `FIREBASE_VAPID_KEY` (Firebase Console → Project settings → Cloud Messaging → Web Push certificates)
+
+Configure `FCM_SERVICE_ACCOUNT_JSON` as a Cloudflare Worker **Secret**, using a service-account JSON with permission to send Firebase Cloud Messaging messages. This is the only Firebase value that must remain server-side. Never put this JSON in GitHub source, a public variable, or the browser. The Worker exchanges it for a short-lived OAuth access token using WebCrypto and sends through the FCM HTTP v1 API.
+
+The website displays an **Enable notifications** opt-in in its footer. Permission is requested only after a visitor clicks. In Firebase Console, add the production website hostname to the relevant Firebase project authorized domains if your project setup requires it.
+
+## Android app integration requirements
+
+This repository contains the website/Worker backend, not the native Android project. The backend endpoints are ready for the native app to integrate:
+- `GET /api/mobile/config` returns the current AdMob app/unit IDs and test/live flags.
+- `POST /api/push/register` accepts JSON `{token, platform:"android", deviceId}`; call it after obtaining an FCM registration token and again whenever Firebase rotates that token.
+- The Android app must handle notification taps and open the supplied `link` (same-site relative path).
+
+The Admin → Android · AdMob page stores App ID plus Banner, Native, Interstitial, Rewarded, Rewarded Interstitial and App Open unit IDs. The App ID must also be added to the Android app's manifest as required by the Google Mobile Ads SDK. The native app must fetch the config endpoint and load the SDK placements; changing the server configuration alone does not install the SDK into an already-published APK.
+
+Keep Test ads mode enabled until the Android SDK integration has been tested with Google's official test ad unit IDs. Only switch to Live after the app release is approved and the AdMob account/ad units are ready. Do not click your own live ads or encourage users to click ads.

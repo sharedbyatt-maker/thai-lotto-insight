@@ -1,0 +1,4 @@
+import {requireAdminPage} from "../../../lib/admin-page-auth";
+import {AdminNotifications} from "../../../components/admin-notifications";
+export const dynamic="force-dynamic";
+export default async function AdminNotificationsPage(){const user=await requireAdminPage();return <main className="min-h-screen bg-[#0d1420] px-4 py-8 text-slate-100"><div className="mx-auto max-w-6xl"><header className="mb-7 flex flex-wrap items-center justify-between gap-3"><div><a href="/admin" className="text-sm text-violet-300">← Admin dashboard</a><h1 className="mt-2 text-3xl font-black">Push notifications</h1><p className="mt-1 text-sm text-slate-400">Send an update to subscribed Android and website users.</p></div><span className="text-xs text-slate-400">Signed in as {user.email}</span></header><AdminNotifications/></div></main>}
