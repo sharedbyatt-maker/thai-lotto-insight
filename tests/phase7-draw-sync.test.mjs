@@ -50,7 +50,7 @@ test("scheduled sync uses three Bangkok checkpoints and catches up a missing pri
   assert.match(source, /status:"waiting"/);
   assert.match(source, /fetchScheduledDraw\(targetDate, 2\)/);
   assert.match(source, /fetchSanookFullDraw\(targetDate\)/);
-  assert.match(source, /draw.source === "Government Lottery Office \\(GLO\\)"/);
+  assert.match(source, /draw.source === "Government Lottery Office \(GLO\)"/);
   assert.match(source, /fetchWithBackoff\(force \? 4 : 2\)/);
   assert.match(read("worker/index.ts"), /scheduled/);
   assert.match(read("vite.config.ts"), /0 8,10,13 \* \* \*/);
