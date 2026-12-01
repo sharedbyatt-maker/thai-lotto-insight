@@ -110,6 +110,29 @@ jobs:
           echo "current=true" >> "$GITHUB_OUTPUT"
       - if: steps.head.outputs.current == 'true'
         run: npx wrangler d1 migrations apply DB --remote --config dist/server/wrangler.production.json
+      - name: Diagnose admin setup state (read-only)
+        if: steps.head.outputs.current == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          config=dist/server/wrangler.production.json
+          echo "Checking whether ADMIN_BOOTSTRAP_TOKEN exists; its value will never be displayed."
+          if secrets=$(npx wrangler secret list --format json --config "$config" 2>/dev/null); then
+            if jq -e 'any(.[]; .name == "ADMIN_BOOTSTRAP_TOKEN")' >/dev/null <<< "$secrets"; then
+              echo "ADMIN_BOOTSTRAP_TOKEN: configured"
+            else
+              echo "::warning::ADMIN_BOOTSTRAP_TOKEN: missing"
+            fi
+          else
+            echo "::warning::Could not inspect Worker secret names with the current Cloudflare token."
+          fi
+          echo "Checking only whether the single primary admin row exists in production D1."
+          if result=$(npx wrangler d1 execute DB --remote --command="SELECT COUNT(*) AS primary_admin_count FROM v3_admin_users WHERE id='primary';" --json --config "$config" 2>&1); then
+            printf '%s\\n' "$result"
+          else
+            echo "::warning::Read-only admin-row diagnostic failed; deployment will continue."
+            printf '%s\\n' "$result"
+          fi
       - name: Deploy and optionally verify the latest draw
         if: steps.head.outputs.current == 'true'
         env:
