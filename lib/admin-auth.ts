@@ -16,7 +16,19 @@ async function sha256(value:string){return bytesToHex(new Uint8Array(await crypt
 async function derivePassword(password:string,salt:Uint8Array,iterations:number){const key=await crypto.subtle.importKey("raw",encoder.encode(password),"PBKDF2",false,["deriveBits"]);const saltBuffer=new ArrayBuffer(salt.byteLength);new Uint8Array(saltBuffer).set(salt);return bytesToHex(new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:saltBuffer,iterations},key,256)))}
 export function validAdminEmail(email:string){return email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)}
 export function validAdminPassword(password:string){return password.length>=12&&password.length<=128}
-export async function hashAdminPassword(password:string){const salt=crypto.getRandomValues(new Uint8Array(16));return{hash:await derivePassword(password,salt,PASSWORD_ITERATIONS),salt:bytesToHex(salt),iterations:PASSWORD_ITERATIONS}}
+export async function hashAdminPassword(password:string){
+  let stage="generate_salt";
+  try{
+    const salt=crypto.getRandomValues(new Uint8Array(16));
+    stage="derive_password";
+    const hash=await derivePassword(password,salt,PASSWORD_ITERATIONS);
+    return{hash,salt:bytesToHex(salt),iterations:PASSWORD_ITERATIONS};
+  }catch(error){
+    const detail=error instanceof Error?{name:error.name,message:error.message}:{name:"UnknownError",message:String(error)};
+    console.error("Admin password hash operation failed",JSON.stringify({stage,...detail}));
+    throw error;
+  }
+}
 export async function verifyAdminPassword(password:string,row:Pick<AdminRow,"password_hash"|"password_salt"|"password_iterations">|null){
   const salt=row?hexToBytes(row.password_salt):new Uint8Array(16);
   const iterations=row&&Number.isInteger(row.password_iterations)&&row.password_iterations>=100_000&&row.password_iterations<=1_000_000?row.password_iterations:PASSWORD_ITERATIONS;
