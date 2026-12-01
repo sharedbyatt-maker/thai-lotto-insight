@@ -1,4 +1,4 @@
-import { nextDrawDate, isExpectedDrawDate, latestDueDrawDate } from "../lib/draw-calendar.ts";
+import { nextDrawDate, isExpectedDrawDate, latestDueDrawDate, scheduledDrawDate, isDrawSyncWindow } from "../lib/draw-calendar.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -34,14 +34,22 @@ test("GLO holidays and exceptions share one draw calendar", () => {
   assert.equal(latestDueDrawDate(new Date("2027-12-30T14:00:00Z")), "2027-12-30");
 });
 
-test("scheduled sync includes hourly catch-up and reconciles the snapshot before deduplication", () => {
+test("scheduled sync uses three Bangkok checkpoints and catches up a missing prior draw", () => {
   const source = read("lib/draw-day-sync.ts");
-  assert.match(source, /getUTCMinutes\(\) === 0/);
-  assert.match(source, /hour\s*>=\s*14\s*&&\s*hour\s*<=\s*20/);
-  assert.match(source, /500\s*\*\s*2\s*\*\*/);
-  assert.match(source, /await persistFullPrizeDraw\(draw\)[\s\S]*status:\s*"duplicate"/);
+  assert.equal(isDrawSyncWindow(new Date("2026-12-01T08:00:00Z")), true); // 15:00 Bangkok
+  assert.equal(isDrawSyncWindow(new Date("2026-12-01T10:00:00Z")), true); // 17:00 Bangkok
+  assert.equal(isDrawSyncWindow(new Date("2026-12-01T13:00:00Z")), true); // 20:00 Bangkok
+  assert.equal(isDrawSyncWindow(new Date("2026-12-01T09:00:00Z")), false);
+  assert.equal(isDrawSyncWindow(new Date("2026-12-01T08:05:00Z")), false);
+  assert.equal(scheduledDrawDate(new Date("2026-12-01T09:00:00Z")), "2026-12-01");
+  assert.equal(scheduledDrawDate(new Date("2026-12-02T09:00:00Z")), "2026-12-01");
+  assert.match(source, /latest\.completeness === "FULL_PRIZE_SET_VERIFIED"/);
+  assert.match(source, /latest\.entry_count === 173/);
+  assert.match(source, /draw\.drawDate !== targetDate/);
+  assert.match(source, /status:"waiting"/);
+  assert.match(source, /fetchWithBackoff\(force \? 4 : 2\)/);
   assert.match(read("worker/index.ts"), /scheduled/);
-  assert.match(read("vite.config.ts"), /\*\/5 \* \* \* \*/);
+  assert.match(read("vite.config.ts"), /0 8,10,13 \* \* \*/);
 });
 test("public metadata names the cutoff and last verified storage time", () => {
   const source = read("lib/i18n.ts");

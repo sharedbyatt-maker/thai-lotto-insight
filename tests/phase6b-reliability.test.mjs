@@ -39,7 +39,8 @@ test("public rate limits use Cloudflare edge binding and never write counters to
 });
 test("unchanged scheduled polling and successful historical fetches do not create health rows",()=>{
   const scheduled=read("lib/draw-day-sync.ts");
-  assert.ok(scheduled.includes("recordScheduledFailure"));
+  assert.ok(!scheduled.includes("recordScheduledFailure"));
+  assert.ok(scheduled.includes('console.warn("[draw-day-sync] Scheduled result is not ready; will retry'));
   assert.ok(!scheduled.includes("recordScheduledCheck"));
   assert.ok(!scheduled.includes("recordScheduledFailure(now,startedAt);"));
   assert.ok(scheduled.includes("recordScheduledSuccess"));

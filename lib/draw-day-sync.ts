@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { bangkokClock, bangkokDate, isExpectedDrawDate } from "./draw-calendar";
+import { bangkokDate, isDrawSyncWindow, scheduledDrawDate } from "./draw-calendar";
 import { fetchOfficialFullDraw } from "./full-ticket-checker";
 import { persistFullPrizeDraw } from "./full-prize-store";
 import {MIN_HISTORY} from "./analytics";
@@ -11,12 +11,6 @@ import { logD1WriteAudit } from "./d1-write-audit";
 export const IMMUTABLE_2026_09_16_TOP5=["87","06","58","83","61"] as const;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export function isDrawSyncWindow(now = new Date()) {
-  const bangkok = bangkokClock(now);
-  const hour = bangkok.getUTCHours();
-  return bangkok.getUTCMinutes() === 0 ||
-    (hour >= 14 && hour <= 20 && isExpectedDrawDate(bangkokDate(now)));
-}
 
 export function retryDelayMs(attempt: number) {
   return Math.min(8000, 500 * 2 ** Math.max(0, attempt - 1));
@@ -29,19 +23,6 @@ async function fetchWithBackoff(attempts = 4) {
     catch (error) { last = error; if (attempt < attempts) await sleep(retryDelayMs(attempt)); }
   }
   throw last;
-}
-
-// Successful polling is deliberately not persisted: a no-change poll is not
-// an operational event worth spending a D1 row on. Failures remain observable.
-async function recordScheduledFailure(now: Date, startedAt: number, error: unknown) {
-  const result=await env.DB.prepare(`
-    INSERT INTO v3_provider_health_events
-      (provider,endpoint,request_type,success,validation_failure,latency_ms,http_status,error_message,created_at)
-    VALUES ('Government Lottery Office (GLO)',?,'scheduled_latest',0,0,?,NULL,?,?)
-  `).bind(GLO_LATEST_API,Date.now()-startedAt,
-    error instanceof Error ? error.message.slice(0,500) : "Scheduled provider request failed",
-    now.toISOString()).run<{meta?:{rows_written?:number}}>();
-  logD1WriteAudit("scheduled_provider_failure",result.meta?.rows_written??0,{provider:"GLO"});
 }
 
 async function recordScheduledSuccess(now:Date,startedAt:number,forceRecord=false){
@@ -71,16 +52,38 @@ async function processVerifiedDraw(drawDate: string, sourceHash: string) {
 
 export async function runDrawDaySync(now = new Date(), force = false) {
   const date = bangkokDate(now);
-  if (!force && !isDrawSyncWindow(now)) return {status: "skipped", reason: "not_draw_window", date};
+  const targetDate = force ? null : scheduledDrawDate(now);
+  if (!force && (!targetDate || !isDrawSyncWindow(now))) {
+    return {status: "skipped", reason: "outside_scheduled_checkpoint", date, targetDate};
+  }
+  // Read before taking a lock: once the expected draw is stored, all later
+  // checkpoints become read-only no-ops until the next official draw.
+  if (targetDate) {
+    const latest = await env.DB.prepare(`
+      SELECT d.draw_date, f.completeness,
+        (SELECT COUNT(*) FROM v3_full_prize_entries e
+          WHERE e.draw_date=f.draw_date AND e.source_hash=f.source_hash) AS entry_count
+      FROM v3_lottery_draws d
+      LEFT JOIN v3_full_prize_draws f ON f.draw_date=d.draw_date AND f.is_active=1
+      WHERE d.validation_status='valid'
+      ORDER BY d.draw_date DESC LIMIT 1
+    `).first<{draw_date:string;completeness:string|null;entry_count:number}>();
+    const alreadyComplete = latest && latest.draw_date === targetDate &&
+      latest.completeness === "FULL_PRIZE_SET_VERIFIED" && latest.entry_count === 173;
+    if (latest && (latest.draw_date > targetDate || alreadyComplete)) {
+      return {status:"already_synced",drawDate:targetDate,latestStoredDraw:latest.draw_date};
+    }
+  }
   const owner = await acquireJobLock("draw-day-sync", 20 * 60_000);
   if (!owner) return {status: "busy"};
   const startedAt = Date.now();
-  let upstreamVerified = false;
   try {
-    const draw = await fetchWithBackoff();
+    const draw = await fetchWithBackoff(force ? 4 : 2);
     if (draw.drawDate > date) throw new Error("GLO returned a future draw date");
+    if (targetDate && draw.drawDate !== targetDate) {
+      throw new Error(`GLO has not published expected draw ${targetDate}; latest official draw is ${draw.drawDate}`);
+    }
     const saved = await persistFullPrizeDraw(draw);
-    upstreamVerified = true;
     await recordScheduledSuccess(now,startedAt,saved.changed);
     if (saved.changed) {
       const syncRun=await env.DB.prepare(
@@ -95,7 +98,15 @@ export async function runDrawDaySync(now = new Date(), force = false) {
     return {status: saved.summaryChanged ? "imported" : "updated",drawDate:draw.drawDate,verifiedAt:draw.verifiedAt};
   } catch (error) {
     const message = error instanceof Error ? error.message : "Draw sync failed";
-    if (!force && !upstreamVerified) await recordScheduledFailure(now,startedAt,error);
+    if (!force) {
+      // A missing/not-yet-published result is expected during a draw window.
+      // Keep the diagnostic in Worker logs instead of writing a D1 row on
+      // every poll; the next scheduled checkpoint retries automatically.
+      console.warn("[draw-day-sync] Scheduled result is not ready; will retry at the next checkpoint.", {
+        drawDate: targetDate, detail: message.slice(0, 300),
+      });
+      return {status:"waiting",drawDate:targetDate,reason:"official_result_not_ready"};
+    }
     const failedRun=await env.DB.prepare(
       "INSERT INTO v3_sync_runs(provider,status,started_at,completed_at,imported_count,invalid_count,duplicate_count,processed_count,error_message) VALUES(?,?,?,?,0,0,0,1,?)",
     ).bind("Government Lottery Office (GLO)","failed",new Date(startedAt).toISOString(),new Date().toISOString(),message.slice(0,500)).run<{meta?:{rows_written?:number}}>();

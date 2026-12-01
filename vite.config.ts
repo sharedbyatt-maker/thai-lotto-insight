@@ -14,10 +14,9 @@ const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === "seatbelt";
 const localBindingConfig = {
   main: "./worker/index.ts",
   compatibility_flags: ["nodejs_compat"],
-  // The sync function itself restricts network work to the Bangkok draw
-  // window. A five-minute trigger avoids leaving a just-published result stale
-  // until the next half-hour boundary.
-  triggers: { crons: ["*/5 * * * *"] },
+  // Run only three daily checkpoints at 15:00, 17:00 and 20:00 Bangkok time.
+  // The draw calendar and stored-result guard make non-draw days read-only no-ops.
+  triggers: { crons: ["0 8,10,13 * * *"] },
   d1_databases: d1
     ? [
         {
