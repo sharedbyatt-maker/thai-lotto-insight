@@ -2,7 +2,7 @@ import { requireAdminApi, unauthorized } from "../../../../lib/admin-auth";
 import { runDrawDaySync } from "../../../../lib/draw-day-sync";
 export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
-  if (!(await requireAdminApi(request))) return unauthorized();
+  if (!(await requireAdminApi(request,{allowSyncToken:true}))) return unauthorized();
   try {
     return Response.json(await runDrawDaySync(new Date(), true));
   } catch (error) {

@@ -71,6 +71,13 @@
       "when": 1796007604251,
       "tag": "0009_preserve_prize_positions",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796092720866,
+      "tag": "0010_admin_auth_ads",
+      "breakpoints": true
     }
   ]
 }

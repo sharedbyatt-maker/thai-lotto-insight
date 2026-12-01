@@ -1,0 +1,4 @@
+import {requireAdminPage} from "../../../lib/admin-page-auth";
+import {AdminAdsManager} from "../../../components/admin-ads-manager";
+export const dynamic="force-dynamic";
+export default async function AdminAdsPage(){const user=await requireAdminPage();return <main className="min-h-screen bg-[#f4f7f4] px-4 py-8 text-slate-900"><div className="mx-auto max-w-6xl"><header className="mb-7 flex flex-wrap items-center justify-between gap-4"><div><a href="/admin" className="text-sm font-semibold text-emerald-800">← System admin</a><h1 className="mt-2 text-4xl font-black">Ads Management</h1><p className="mt-2 text-sm text-slate-500">Signed in as {user.email} · Single administrator</p></div><form action="/api/admin/logout" method="post"><button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold">Sign out</button></form></header><AdminAdsManager/></div></main>}

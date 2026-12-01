@@ -1,0 +1,6 @@
+import {cookies} from "next/headers";
+import {redirect} from "next/navigation";
+import {ADMIN_SESSION_COOKIE,adminExists,getAdminSession} from "../../../lib/admin-auth";
+import {AdminLoginForm} from "../../../components/admin-login-form";
+export const dynamic="force-dynamic";
+export default async function AdminLoginPage(){const store=await cookies();if(await getAdminSession(store.get(ADMIN_SESSION_COOKIE)?.value))redirect("/admin");if(!await adminExists())redirect("/admin/setup");return <main className="flex min-h-screen items-center justify-center bg-[#f4f7f4] px-4 py-12 text-[#14271e]"><section className="w-full max-w-md rounded-3xl border border-[#dce5de] bg-white p-7 shadow-xl"><div className="mb-7 flex items-center gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#123b2e] font-black text-white">TL</span><div><b>ThaiLotto Insight</b><p className="text-xs text-slate-500">Private administration</p></div></div><h1 className="text-3xl font-black">Admin sign in</h1><p className="mb-6 mt-2 text-sm text-slate-500">Use your administrator email and password.</p><AdminLoginForm/><p className="mt-6 text-center text-xs text-slate-400">Protected area · Authorized administrator only</p></section></main>}
