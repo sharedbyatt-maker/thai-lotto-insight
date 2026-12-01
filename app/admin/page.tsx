@@ -2,7 +2,7 @@ import {desc,eq,gt,sql} from "drizzle-orm";
 import Link from "next/link";
 import {Activity,ArrowDownToLine,ArrowUpRight,BellRing,ChartNoAxesCombined,CheckCircle2,Database,History,LayoutDashboard,LogOut,MonitorSmartphone,Settings2,ShieldCheck,Smartphone,TriangleAlert} from "lucide-react";
 import {getDb} from "../../db";
-import {dataAuditRuns,importQueue,lotteryDraws,providerHealthEvents,rejectedDraws,sourceVerifications,syncRuns} from "../../db/schema";
+import {importQueue,lotteryDraws,providerHealthEvents,rejectedDraws,sourceVerifications,syncRuns} from "../../db/schema";
 import {DATA_LICENSE_STATUS,MINIMUM_ANALYSIS_DRAWS} from "../../lib/importer";
 import {getFullPrizeBackfillStatus} from "../../lib/full-prize-store";
 import {requireAdminPage} from "../../lib/admin-page-auth";
