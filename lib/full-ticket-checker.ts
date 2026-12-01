@@ -69,7 +69,8 @@ export function checkTicket(ticketValue:unknown,draw:FullPrizeDraw):TicketCheckR
   if(ticket.slice(-2)===draw.last2)add("LAST_2",draw.last2);
   matches.sort((a,b)=>hierarchy.indexOf(a.category)-hierarchy.indexOf(b.category));
   const completeness = prizeCompleteness(draw);
-  const isWinner = matches.length > 0 ? true : completeness === "FULL_PRIZE_SET_VERIFIED" ? false : null;
+  const officialSource = draw.source === "Government Lottery Office (GLO)" || draw.source === "GLO";
+  const isWinner = matches.length > 0 ? true : officialSource && completeness === "FULL_PRIZE_SET_VERIFIED" ? false : null;
   return{ticket,drawDate:draw.drawDate,isWinner,matchedPrizes:matches,highestPrizeCategory:matches[0]?.category??null,officialSource:draw.source,verificationStatus:completeness,sourceHash:draw.sourceHash};
 }
 
@@ -97,8 +98,9 @@ export class VerifiedDrawUnavailableError extends Error {
 export function selectStoredDraw(snapshot: FullPrizeDraw | null, summary: FullPrizeDraw | null): FullPrizeDraw | null {
   if (!snapshot) return summary;
   if (!summary) return snapshot;
-  const matchesSummary = snapshot.drawDate === summary.drawDate &&
-    snapshot.firstPrize === summary.firstPrize && snapshot.last2 === summary.last2 &&
+  if (snapshot.drawDate > summary.drawDate) return snapshot;
+  if (snapshot.drawDate < summary.drawDate) return summary;
+  const matchesSummary = snapshot.firstPrize === summary.firstPrize && snapshot.last2 === summary.last2 &&
     snapshot.front3.length === 2 && snapshot.last3.length === 2;
   return matchesSummary ? snapshot : summary;
 }
@@ -112,9 +114,7 @@ export async function getStoredFullDraw(date?: string): Promise<FullPrizeDraw> {
   try {
     snapshot = normalized
       ? await store.getPersistedFullDraw(normalized)
-      : summary
-        ? await store.getPersistedFullDraw(summary.drawDate)
-        : await store.getLatestPersistedFullDraw();
+      : await store.getLatestPersistedFullDraw();
   } catch (error) {
     // A broken/missing extended-prize snapshot must not block safe summary checks.
     console.error("[ticket-checker] Full-prize snapshot read failed; using verified summary when available.", {
