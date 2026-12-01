@@ -19,6 +19,19 @@ const normalizeText = (html: string) => thaiDigits(html
   .replace(/\s+/g, " ")
   .trim());
 
+export function findSanookDetailUrl(homeHtml: string, drawDate: string): string | null {
+  const expectedDate = thaiDateLabel(drawDate);
+  const links = /<a\\b[^>]*href=["']([^"']*\\/lotto\\/check\\/[^"']*)["'][^>]*>[\\s\\S]*?<\\/a>/gi;
+  for (const match of homeHtml.matchAll(links)) {
+    const index = match.index ?? 0;
+    const context = homeHtml.slice(Math.max(0, index - 500), Math.min(homeHtml.length, index + match[0].length + 500));
+    if (normalizeText(context).includes(expectedDate)) {
+      try { return new URL(match[1], SANook_LOTTO_URL).toString(); } catch { /* try the next candidate */ }
+    }
+  }
+  return null;
+}
+
 type Section = { key: keyof Pick<FullPrizeDraw, "firstPrize" | "nearFirst" | "front3" | "last3" | "last2" | "secondPrize" | "thirdPrize" | "fourthPrize" | "fifthPrize">; pattern: RegExp; count: number; digits: number };
 
 const sections: Section[] = [
@@ -113,9 +126,16 @@ export async function parseSanookFullDraw(html: string, drawDate: string, source
 
 export async function fetchSanookFullDraw(drawDate: string): Promise<FullPrizeDraw> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(drawDate)) throw new Error("Invalid Sanook draw date");
+  const homeResponse = await fetch(SANook_LOTTO_URL, {
+    headers: { accept: "text/html,application/xhtml+xml", "user-agent": "Mozilla/5.0 (compatible; ThaiLottoInsight/3.2)" },
+    redirect: "follow",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!homeResponse.ok) throw new Error(`Sanook home HTTP ${homeResponse.status}`);
+  const homeHtml = await homeResponse.text();
   const [year, month, day] = drawDate.split("-");
   const thaiPath = `${day}${month}${Number(year) + 543}`;
-  const sourceUrl = `${SANook_DETAIL_URL}/${thaiPath}/`;
+  const sourceUrl = findSanookDetailUrl(homeHtml, drawDate) ?? `${SANook_DETAIL_URL}/${thaiPath}/`;
   const response = await fetch(sourceUrl, {
     headers: {
       accept: "text/html,application/xhtml+xml",
