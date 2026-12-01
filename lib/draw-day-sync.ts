@@ -59,10 +59,18 @@ export async function runDrawDaySync(now = new Date(), force = false) {
   // Read before taking a lock: once the expected draw is stored, all later
   // checkpoints become read-only no-ops until the next official draw.
   if (targetDate) {
-    const latest = await env.DB.prepare(
-      "SELECT draw_date FROM v3_lottery_draws WHERE validation_status='valid' ORDER BY draw_date DESC LIMIT 1",
-    ).first<{draw_date:string}>();
-    if (latest && latest.draw_date >= targetDate) {
+    const latest = await env.DB.prepare(`
+      SELECT d.draw_date, f.completeness,
+        (SELECT COUNT(*) FROM v3_full_prize_entries e
+          WHERE e.draw_date=f.draw_date AND e.source_hash=f.source_hash) AS entry_count
+      FROM v3_lottery_draws d
+      LEFT JOIN v3_full_prize_draws f ON f.draw_date=d.draw_date AND f.is_active=1
+      WHERE d.validation_status='valid'
+      ORDER BY d.draw_date DESC LIMIT 1
+    `).first<{draw_date:string;completeness:string|null;entry_count:number}>();
+    const alreadyComplete = latest && latest.draw_date === targetDate &&
+      latest.completeness === "FULL_PRIZE_SET_VERIFIED" && latest.entry_count === 173;
+    if (latest && (latest.draw_date > targetDate || alreadyComplete)) {
       return {status:"already_synced",drawDate:targetDate,latestStoredDraw:latest.draw_date};
     }
   }
