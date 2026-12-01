@@ -6,6 +6,7 @@ async function messaging(){
  if(!ready)ready=(async()=>{const r=await fetch("/api/push/config",{cache:"no-store"});if(!r.ok)throw new Error("Push config unavailable");const c=await r.json();if(!c.enabled)return null;if(!firebase.apps.length)firebase.initializeApp(c.firebase);return firebase.messaging()})();
  return ready;
 }
+self.addEventListener("activate",event=>{event.waitUntil(messaging().catch(()=>null))});
 self.addEventListener("notificationclick",event=>{
  event.notification.close();
  const link=event.notification.data?.link||"/";
