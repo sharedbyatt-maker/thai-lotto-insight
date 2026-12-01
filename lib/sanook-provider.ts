@@ -103,10 +103,10 @@ export async function parseSanookFullDraw(html: string, drawDate: string, source
     [draw.secondPrize, 5, 6], [draw.thirdPrize, 10, 6], [draw.fourthPrize, 50, 6],
     [draw.fifthPrize, 100, 6, repeatedFifthPrize ? 99 : 100],
   ] as const;
-  const complete = /^\\d{6}$/.test(draw.firstPrize) && /^\\d{2}$/.test(draw.last2) &&
+  const complete = /^\d{6}$/.test(draw.firstPrize) && /^\d{2}$/.test(draw.last2) &&
     counts.every(([values, expected, digits, distinct = expected]) =>
       values.length === expected && new Set(values).size === distinct &&
-      values.every(number => number.length === digits && /^\\d+$/.test(number)));
+      values.every(number => number.length === digits && /^\d+$/.test(number)));
   if (!complete) throw new Error("Sanook page did not contain a complete, valid 173-number prize set");
   return { ...draw, completeness: "FULL_PRIZE_SET_VERIFIED" };
 }
