@@ -20,7 +20,7 @@ export async function POST(request:Request){
   const result=await createInitialAdmin(typeof body.email==="string"?body.email:"",typeof body.password==="string"?body.password:"",token);
   if(!result.ok){
     if(result.reason==="invalid_setup_token"){await recordAdminLoginFailure(rateKey).catch(()=>{});return Response.json({error:"Setup token is invalid"},{status:401})}
-    return Response.json({error:result.reason==="already_initialized"?"Admin is already initialized":result.reason==="storage_error"?"Admin setup could not be saved to D1. Check Worker logs.":result.reason==="password_hash_error"?"The Worker could not securely hash the password. Check Worker logs; do not retry yet.":"Email or password does not meet the requirements"},{status:result.reason==="already_initialized"?409:result.reason==="storage_error"||result.reason==="password_hash_error"?503:400});
+    return Response.json({error:result.reason==="already_initialized"?"Admin is already initialized":result.reason==="storage_error"?"Admin setup could not be saved to D1. Check Worker logs.":result.reason==="password_hash_error"?"The Worker could not securely hash the password. Check Worker logs; do not retry yet.":result.reason==="setup_config_error"?"The Worker could not read its bootstrap secret binding. Check the Production Worker configuration; do not retry yet.":"Email or password does not meet the requirements"},{status:result.reason==="already_initialized"?409:result.reason==="storage_error"||result.reason==="password_hash_error"||result.reason==="setup_config_error"?503:400});
   }
   stage="create_admin_session";
   const session=await createAdminSession(result.adminId);
