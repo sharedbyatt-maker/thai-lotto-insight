@@ -11,6 +11,15 @@
     },
     "ios": {
       "bundleIdentifier": "com.thailottoinsight.app"
-    }
+    },
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "color": "#176B4B",
+          "defaultChannel": "updates"
+        }
+      ]
+    ]
   }
 }
