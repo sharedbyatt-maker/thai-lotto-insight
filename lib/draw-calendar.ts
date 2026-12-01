@@ -68,3 +68,20 @@ export function historicalDrawDates(start: string, end: string) {
   }
   return [...dates].sort();
 }
+
+
+/** Return today's official draw date, or the latest due draw when a prior
+ * result is still missing. This lets the scheduled worker recover a late GLO
+ * publication on subsequent days without polling continuously. */
+export function scheduledDrawDate(now = new Date()) {
+  const today = bangkokDate(now);
+  return isExpectedDrawDate(today) ? today : latestDueDrawDate(now);
+}
+
+/** Three Bangkok-time checkpoints per day: 15:00, 17:00 and 20:00.
+ * The worker additionally checks whether a draw is due and already stored. */
+export function isDrawSyncWindow(now = new Date()) {
+  const bangkok = bangkokClock(now);
+  const hour = bangkok.getUTCHours();
+  return bangkok.getUTCMinutes() === 0 && [15, 17, 20].includes(hour);
+}
