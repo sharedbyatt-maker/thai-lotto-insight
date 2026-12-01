@@ -36,7 +36,8 @@ export function clearSessionCookie(){return `${ADMIN_SESSION_COOKIE}=; Path=/; H
 export async function createAdminSession(adminId:string){const token=base64Url(crypto.getRandomValues(new Uint8Array(32))),now=new Date(),expires=new Date(now.getTime()+ADMIN_SESSION_SECONDS*1000).toISOString();await env.DB.prepare("INSERT INTO v3_admin_sessions(id,admin_id,token_hash,expires_at,created_at,revoked_at) VALUES(?,?,?,?,?,NULL)").bind(crypto.randomUUID(),adminId,await sha256(token),expires,now.toISOString()).run();return token}
 export async function revokeAdminSession(token:string|null|undefined){if(!token)return;await env.DB.prepare("UPDATE v3_admin_sessions SET revoked_at=? WHERE token_hash=? AND revoked_at IS NULL").bind(new Date().toISOString(),await sha256(token)).run()}
 export async function createInitialAdmin(email:string,password:string,bootstrapToken:string){
-  const expected=env.ADMIN_BOOTSTRAP_TOKEN;
+  let expected:string|undefined;
+  try{expected=env.ADMIN_BOOTSTRAP_TOKEN}catch(error){console.error("Admin setup bootstrap secret binding could not be read",error);return{ok:false as const,reason:"setup_config_error"}}
   if(!expected||!constantTimeEqual(bootstrapToken,expected))return{ok:false as const,reason:"invalid_setup_token"};
   if(!validAdminEmail(email)||!validAdminPassword(password))return{ok:false as const,reason:"invalid_input"};
   let hashed:Awaited<ReturnType<typeof hashAdminPassword>>;
