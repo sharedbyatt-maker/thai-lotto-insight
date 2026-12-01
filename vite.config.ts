@@ -17,7 +17,7 @@ const localBindingConfig = {
   // The sync function itself restricts network work to the Bangkok draw
   // window. A five-minute trigger avoids leaving a just-published result stale
   // until the next half-hour boundary.
-  triggers: { crons: ["*/5 * * * *"] },
+  triggers: { crons: ["0 8,10,13 * * *"] },
   d1_databases: d1
     ? [
         {
