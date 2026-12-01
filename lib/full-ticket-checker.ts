@@ -98,8 +98,9 @@ export class VerifiedDrawUnavailableError extends Error {
 export function selectStoredDraw(snapshot: FullPrizeDraw | null, summary: FullPrizeDraw | null): FullPrizeDraw | null {
   if (!snapshot) return summary;
   if (!summary) return snapshot;
-  const matchesSummary = snapshot.drawDate === summary.drawDate &&
-    snapshot.firstPrize === summary.firstPrize && snapshot.last2 === summary.last2 &&
+  if (snapshot.drawDate > summary.drawDate) return snapshot;
+  if (snapshot.drawDate < summary.drawDate) return summary;
+  const matchesSummary = snapshot.firstPrize === summary.firstPrize && snapshot.last2 === summary.last2 &&
     snapshot.front3.length === 2 && snapshot.last3.length === 2;
   return matchesSummary ? snapshot : summary;
 }
@@ -113,9 +114,7 @@ export async function getStoredFullDraw(date?: string): Promise<FullPrizeDraw> {
   try {
     snapshot = normalized
       ? await store.getPersistedFullDraw(normalized)
-      : summary
-        ? await store.getPersistedFullDraw(summary.drawDate)
-        : await store.getLatestPersistedFullDraw();
+      : await store.getLatestPersistedFullDraw();
   } catch (error) {
     // A broken/missing extended-prize snapshot must not block safe summary checks.
     console.error("[ticket-checker] Full-prize snapshot read failed; using verified summary when available.", {
