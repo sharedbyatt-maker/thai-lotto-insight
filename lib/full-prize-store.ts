@@ -14,7 +14,7 @@ function entriesFromDraw(draw:FullPrizeDraw):Entry[]{const sources:Record<PrizeC
 export async function persistFullPrizeDraw(draw: FullPrizeDraw, database = db()) {
   const now = new Date().toISOString();
   const completeness = prizeCompleteness(draw);
-  const hasSummary = draw.front3.length === 2 && draw.last3.length === 2;
+  const hasSummary = draw.source === "Government Lottery Office (GLO)" && draw.front3.length === 2 && draw.last3.length === 2;
   const entries = JSON.stringify(entriesFromDraw(draw));
   const statements = [
     database.prepare(`
