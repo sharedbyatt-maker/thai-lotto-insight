@@ -51,8 +51,9 @@ function Main(){
   let active=true;
   const tokenSubscription=Notifications.addPushTokenListener(token=>{if(token.type==='android')void registerAndroidToken(token.data).catch(()=>{if(active)setPushMessage('Push token အသစ်ကို မှတ်ပုံတင်မရသေးပါ။')})});
   const receivedSubscription=Notifications.addNotificationReceivedListener(()=>{if(active)setPushMessage('အသိပေးချက်အသစ် ရောက်ရှိပါပြီ။')});
-  const responseSubscription=Notifications.addNotificationResponseReceivedListener(response=>openNotificationDestination(response.notification.request.content.data?.link));
-  void Notifications.getLastNotificationResponseAsync().then(response=>{if(active&&response)openNotificationDestination(response.notification.request.content.data?.link)}).catch(()=>{});
+  const handleNotificationResponse=(response:Notifications.NotificationResponse)=>{openNotificationDestination(response.notification.request.content.data?.link);void Notifications.clearLastNotificationResponseAsync()};
+  const responseSubscription=Notifications.addNotificationResponseReceivedListener(handleNotificationResponse);
+  void Notifications.getLastNotificationResponseAsync().then(response=>{if(active&&response)handleNotificationResponse(response)}).catch(()=>{});
   void Notifications.getPermissionsAsync().then(async permission=>{if(!active||!permission.granted)return;try{await Notifications.setNotificationChannelAsync('updates',{name:'ThaiLotto updates',importance:Notifications.AndroidImportance.HIGH,sound:'default'});const token=await Notifications.getDevicePushTokenAsync();if(active&&token.type==='android')await registerAndroidToken(token.data)}catch{if(active)setPushMessage('Push registration ကို ပြန်စစ်ရန် အသိပေးချက်ခလုတ်ကို နှိပ်ပါ။')}});
   return()=>{active=false;tokenSubscription.remove();receivedSubscription.remove();responseSubscription.remove()};
  },[]);
