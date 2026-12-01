@@ -69,7 +69,8 @@ export function checkTicket(ticketValue:unknown,draw:FullPrizeDraw):TicketCheckR
   if(ticket.slice(-2)===draw.last2)add("LAST_2",draw.last2);
   matches.sort((a,b)=>hierarchy.indexOf(a.category)-hierarchy.indexOf(b.category));
   const completeness = prizeCompleteness(draw);
-  const isWinner = matches.length > 0 ? true : completeness === "FULL_PRIZE_SET_VERIFIED" ? false : null;
+  const officialSource = draw.source === "Government Lottery Office (GLO)";
+  const isWinner = matches.length > 0 ? true : officialSource && completeness === "FULL_PRIZE_SET_VERIFIED" ? false : null;
   return{ticket,drawDate:draw.drawDate,isWinner,matchedPrizes:matches,highestPrizeCategory:matches[0]?.category??null,officialSource:draw.source,verificationStatus:completeness,sourceHash:draw.sourceHash};
 }
 
