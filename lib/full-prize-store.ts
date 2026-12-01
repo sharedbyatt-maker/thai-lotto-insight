@@ -1,6 +1,6 @@
 import{env}from"cloudflare:workers";
 import {prizeCompleteness,type FullPrizeDraw,type PrizeCategory} from "./full-ticket-checker";
-import {GLO_RESOURCE_ID} from "./providers";
+import {GLO_LATEST_API,GLO_RESOURCE_ID} from "./providers";
 import {logD1WriteAudit} from "./d1-write-audit";
 
 const db=()=>env.DB;
@@ -70,7 +70,7 @@ export async function persistFullPrizeDraw(draw: FullPrizeDraw, database = db())
          OR v3_lottery_draws.front_3_1 <> excluded.front_3_1 OR v3_lottery_draws.front_3_2 <> excluded.front_3_2
          OR v3_lottery_draws.last_3_1 <> excluded.last_3_1 OR v3_lottery_draws.last_3_2 <> excluded.last_3_2
     `).bind(draw.drawDate,draw.firstPrize,...draw.front3,...draw.last3,draw.last2,draw.source,draw.sourceUrl,
-      draw.source === "Government Lottery Office (GLO)" ? GLO_RESOURCE_ID : "sanook-lotto-page",draw.verifiedAt,draw.sourceHash,draw.source === "Government Lottery Office (GLO)" ? "api_validated" : "sanook_preliminary",now,now,draw.drawDate,draw.sourceHash));
+      draw.source === "Government Lottery Office (GLO)" ? (draw.sourceUrl === GLO_LATEST_API ? "0846af20-af93-498c-91d9-644a885733f7" : GLO_RESOURCE_ID) : "sanook-lotto-page",draw.verifiedAt,draw.sourceHash,draw.source === "Government Lottery Office (GLO)" ? "api_validated" : "sanook_preliminary",now,now,draw.drawDate,draw.sourceHash));
   }
   const summaryIndex = hasSummary ? statements.length - 1 : -1;
   if (hasSummary) {
