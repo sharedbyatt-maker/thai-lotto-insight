@@ -78,7 +78,7 @@ export async function runDrawDaySync(now = new Date(), force = false) {
   if (!owner) return {status: "busy"};
   const startedAt = Date.now();
   try {
-    const draw = await fetchWithBackoff();
+    const draw = await fetchWithBackoff(force ? 4 : 2);
     if (draw.drawDate > date) throw new Error("GLO returned a future draw date");
     if (targetDate && draw.drawDate !== targetDate) {
       throw new Error(`GLO has not published expected draw ${targetDate}; latest official draw is ${draw.drawDate}`);
