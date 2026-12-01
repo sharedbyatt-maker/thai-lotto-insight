@@ -1,7 +1,9 @@
 import {env} from "cloudflare:workers";
 import {readBoundedRequestBody} from "../../../../lib/http-security";
 export const dynamic="force-dynamic";
+function sameSite(request:Request){const origin=request.headers.get("origin");if(!origin)return true;try{return new URL(origin).origin===new URL(request.url).origin}catch{return false}}
 export async function POST(request:Request){
+ if(!sameSite(request))return Response.json({error:"Cross-origin registration is not allowed"},{status:403});
  const parsed=await readBoundedRequestBody(request,{maxBytes:8192});if(parsed.response)return parsed.response;
  let raw:unknown;try{raw=JSON.parse(parsed.body??"")}catch{return Response.json({error:"Invalid JSON"},{status:400})}
  const x=raw as Record<string,unknown>;
@@ -11,6 +13,7 @@ export async function POST(request:Request){
  return Response.json({ok:true},{headers:{"Cache-Control":"no-store"}});
 }
 export async function DELETE(request:Request){
+ if(!sameSite(request))return Response.json({error:"Cross-origin registration is not allowed"},{status:403});
  const parsed=await readBoundedRequestBody(request,{maxBytes:8192});if(parsed.response)return parsed.response;
  let raw:unknown;try{raw=JSON.parse(parsed.body??"")}catch{return Response.json({error:"Invalid JSON"},{status:400})}
  const x=raw as Record<string,unknown>;
