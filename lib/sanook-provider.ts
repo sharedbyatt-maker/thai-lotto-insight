@@ -58,7 +58,7 @@ async function hash(value: string): Promise<string> {
  * Placeholder strings (xxxxxx/xxx/xx), missing categories and partial pages fail closed.
  */
 export async function parseSanookFullDraw(html: string, drawDate: string, sourceUrl: string): Promise<FullPrizeDraw> {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(drawDate)) throw new Error("Invalid Sanook draw date");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(drawDate)) throw new Error("Invalid Sanook draw date");
   const text = normalizeText(html);
   if (!text.includes(`งวดวันที่ ${thaiDateLabel(drawDate)}`)) {
     throw new Error("Sanook page date does not match the requested draw");
@@ -105,7 +105,7 @@ export async function parseSanookFullDraw(html: string, drawDate: string, source
 }
 
 export async function fetchSanookFullDraw(drawDate: string): Promise<FullPrizeDraw> {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(drawDate)) throw new Error("Invalid Sanook draw date");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(drawDate)) throw new Error("Invalid Sanook draw date");
   const [year, month, day] = drawDate.split("-");
   const thaiPath = `${day}${month}${Number(year) + 543}`;
   const sourceUrl = `${SANook_DETAIL_URL}/${thaiPath}/`;
