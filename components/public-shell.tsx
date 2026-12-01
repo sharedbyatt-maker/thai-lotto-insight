@@ -3,7 +3,7 @@ import Link from "next/link";
 import {usePathname} from "next/navigation";
 import {useEffect,useState} from "react";
 import {useTheme} from "next-themes";
-import {Laptop, Moon, Sun, House, TicketCheck, ChartNoAxesCombined, Menu, ReceiptText} from "lucide-react";
+import {Laptop, Moon, Sun, House, TicketCheck, ChartNoAxesCombined, ReceiptText} from "lucide-react";
 import {useLanguage} from "./language-provider";
 import {AdSlot} from "./ad-slot";
 import {LANGUAGES,type Language} from "../lib/i18n";
