@@ -39,8 +39,10 @@ export async function createInitialAdmin(email:string,password:string,bootstrapT
   const expected=env.ADMIN_BOOTSTRAP_TOKEN;
   if(!expected||!constantTimeEqual(bootstrapToken,expected))return{ok:false as const,reason:"invalid_setup_token"};
   if(!validAdminEmail(email)||!validAdminPassword(password))return{ok:false as const,reason:"invalid_input"};
-  const hashed=await hashAdminPassword(password),now=new Date().toISOString();
-  try{const result=await env.DB.prepare("INSERT INTO v3_admin_users(id,email,password_hash,password_salt,password_iterations,created_at,updated_at) SELECT 'primary',?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM v3_admin_users WHERE id='primary')").bind(email.trim().toLowerCase(),hashed.hash,hashed.salt,hashed.iterations,now,now).run<{meta?:{changes?:number}}>();if((result.meta?.changes??0)!==1)return{ok:false as const,reason:"already_initialized"};return{ok:true as const,adminId:"primary"}}catch{return{ok:false as const,reason:"storage_error"}}
+  let hashed:Awaited<ReturnType<typeof hashAdminPassword>>;
+  try{hashed=await hashAdminPassword(password)}catch(error){console.error("Admin setup password hashing failed",error);return{ok:false as const,reason:"password_hash_error"}}
+  const now=new Date().toISOString();
+  try{const result=await env.DB.prepare("INSERT INTO v3_admin_users(id,email,password_hash,password_salt,password_iterations,created_at,updated_at) SELECT 'primary',?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM v3_admin_users WHERE id='primary')").bind(email.trim().toLowerCase(),hashed.hash,hashed.salt,hashed.iterations,now,now).run<{meta?:{changes?:number}}>();if((result.meta?.changes??0)!==1)return{ok:false as const,reason:"already_initialized"};return{ok:true as const,adminId:"primary"}}catch(error){console.error("Admin setup D1 insert failed",error);return{ok:false as const,reason:"storage_error"}}
 }
 export async function findAdminByEmail(email:string){return env.DB.prepare("SELECT id,email,password_hash,password_salt,password_iterations FROM v3_admin_users WHERE email=? LIMIT 1").bind(email.trim().toLowerCase()).first<AdminRow>()}
 export async function recordAdminLoginFailure(rateKey:string){
