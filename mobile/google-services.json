@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "71195852487",
+    "project_id": "thailotto-insight",
+    "storage_bucket": "thailotto-insight.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:71195852487:android:1c1abf3d18abe565a688e2",
+        "android_client_info": {
+          "package_name": "com.thailottoinsight.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC0G835pcTJ5ydNP4usZfFhEyy1qACm6QM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
