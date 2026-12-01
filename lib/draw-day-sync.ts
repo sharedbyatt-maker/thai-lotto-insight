@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { bangkokDate, isDrawSyncWindow, scheduledDrawDate } from "./draw-calendar";
 import { fetchOfficialFullDraw } from "./full-ticket-checker";
+import { fetchSanookFullDraw } from "./sanook-provider";
 import { persistFullPrizeDraw } from "./full-prize-store";
 import {MIN_HISTORY} from "./analytics";
 import { runAnalysisPipeline } from "./engine";
@@ -23,6 +24,29 @@ async function fetchWithBackoff(attempts = 4) {
     catch (error) { last = error; if (attempt < attempts) await sleep(retryDelayMs(attempt)); }
   }
   throw last;
+}
+
+async function fetchScheduledDraw(targetDate: string, attempts = 2) {
+  let gloError: unknown;
+  try {
+    const draw = await fetchWithBackoff(attempts);
+    if (draw.drawDate !== targetDate) {
+      throw new Error(`GLO has not published expected draw ${targetDate}; latest official draw is ${draw.drawDate}`);
+    }
+    return draw;
+  } catch (error) {
+    gloError = error;
+  }
+
+  try {
+    // Sanook is a secondary, preliminary source. Its parser requires all 173
+    // numbers and rejects placeholders or partially updated pages.
+    return await fetchSanookFullDraw(targetDate);
+  } catch (sanookError) {
+    const gloMessage = gloError instanceof Error ? gloError.message : String(gloError);
+    const sanookMessage = sanookError instanceof Error ? sanookError.message : String(sanookError);
+    throw new Error(`GLO unavailable: ${gloMessage}; Sanook unavailable: ${sanookMessage}`);
+  }
 }
 
 async function recordScheduledSuccess(now:Date,startedAt:number,forceRecord=false){
@@ -78,13 +102,13 @@ export async function runDrawDaySync(now = new Date(), force = false) {
   if (!owner) return {status: "busy"};
   const startedAt = Date.now();
   try {
-    const draw = await fetchWithBackoff(force ? 4 : 2);
+    const draw = targetDate ? await fetchScheduledDraw(targetDate, 2) : await fetchWithBackoff(force ? 4 : 2);
     if (draw.drawDate > date) throw new Error("GLO returned a future draw date");
     if (targetDate && draw.drawDate !== targetDate) {
       throw new Error(`GLO has not published expected draw ${targetDate}; latest official draw is ${draw.drawDate}`);
     }
     const saved = await persistFullPrizeDraw(draw);
-    await recordScheduledSuccess(now,startedAt,saved.changed);
+    if (draw.source === "Government Lottery Office (GLO)") await recordScheduledSuccess(now,startedAt,saved.changed);
     if (saved.changed) {
       const syncRun=await env.DB.prepare(
         "INSERT INTO v3_sync_runs(provider,status,started_at,completed_at,imported_count,invalid_count,duplicate_count,processed_count,error_message) VALUES(?,?,?,?,?,?,?,?,NULL)",
@@ -93,7 +117,7 @@ export async function runDrawDaySync(now = new Date(), force = false) {
     }
     const archive = await env.DB.prepare("SELECT count(*) n FROM v3_lottery_draws WHERE validation_status='valid'").first<number>("n");
     const backlog = await env.DB.prepare("SELECT id FROM v3_import_queue WHERE status IN ('pending','retry') LIMIT 1").first();
-    if ((archive ?? 0) >= MIN_HISTORY && !backlog) await processVerifiedDraw(draw.drawDate,`${draw.sourceHash}:${archive}`);
+    if (draw.source === "Government Lottery Office (GLO)" && draw.completeness === "FULL_PRIZE_SET_VERIFIED" && (archive ?? 0) >= MIN_HISTORY && !backlog) await processVerifiedDraw(draw.drawDate,`${draw.sourceHash}:${archive}`);
     if (!saved.changed) return {status: "duplicate", drawDate: draw.drawDate, verifiedAt: draw.verifiedAt};
     return {status: saved.summaryChanged ? "imported" : "updated",drawDate:draw.drawDate,verifiedAt:draw.verifiedAt};
   } catch (error) {
