@@ -1,0 +1,5 @@
+import {redirect} from "next/navigation";
+import {adminExists} from "../../../lib/admin-auth";
+import {AdminSetupForm} from "../../../components/admin-setup-form";
+export const dynamic="force-dynamic";
+export default async function AdminSetupPage(){if(await adminExists())redirect("/admin/login");return <main className="flex min-h-screen items-center justify-center bg-[#f4f7f4] px-4 py-12 text-[#14271e]"><section className="w-full max-w-lg rounded-3xl border border-[#dce5de] bg-white p-7 shadow-xl"><div className="mb-7 flex items-center gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#123b2e] font-black text-white">TL</span><div><b>ThaiLotto Insight</b><p className="text-xs text-slate-500">One-time secure initialization</p></div></div><h1 className="text-3xl font-black">Create your admin</h1><p className="mb-6 mt-2 text-sm leading-6 text-slate-500">This setup is available only before the first administrator exists. Enter the one-time Cloudflare secret, then choose your private email and password.</p><AdminSetupForm/></section></main>}

@@ -5,7 +5,7 @@ import {acquireJobLock,releaseJobLock} from "../../../../lib/operational-guards"
 
 export const dynamic="force-dynamic";
 export async function POST(request:Request){
-  if(!await requireAdminApi(request))return unauthorized();
+  if(!await requireAdminApi(request,{allowSyncToken:true}))return unauthorized();
   const owner=await acquireJobLock("sync");if(!owner)return Response.json({status:"busy",message:"Sync is already running"},{status:409});
   const form=await request.formData().catch(()=>null),limit=Number(form?.get("limit")??12);
   try{

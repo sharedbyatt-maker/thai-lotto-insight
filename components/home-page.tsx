@@ -5,6 +5,7 @@ import {FormEvent,useState} from "react";
 import {ArrowRight,ShieldCheck,TicketCheck} from "lucide-react";
 import {beginWinnerSound} from "../lib/winner-sound";
 import {PublicHeader,PublicFooter} from "./public-shell";
+import {AdSlot} from "./ad-slot";
 import {useLanguage} from "./language-provider";
 import type {readPublicHome} from "../lib/public-draws";
 
@@ -26,6 +27,7 @@ export default function Home({data}:{data:Data}){
   <section className="home-instant" aria-labelledby="instant-results-title">
    <div className="home-instant-head"><div><span className="section-eyebrow">{t.eyebrow}</span><h1 id="instant-results-title">{t.title}</h1><p>{t.intro}</p></div><span className="home-verified-pill"><ShieldCheck size={15}/>{t.verified}</span></div>
    <div className="home-ticket-first"><QuickTicketCheck latestDate={full?.drawDate??data.latest?.drawDate??""} t={t}/></div>
+   <AdSlot placement="home_inline"/>
    <div className="home-instant-grid">
     <section className="home-full-prizes" aria-label={t.full}>
      {full?<><header><div><small>{t.full}</small><h2>{full.drawDate}</h2></div><span className="home-completeness">{full.completeness==="FULL_PRIZE_SET_VERIFIED"?t.fullVerified:t.partial}</span></header>
