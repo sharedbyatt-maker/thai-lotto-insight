@@ -3,7 +3,7 @@ import {useEffect,useState} from "react";
 type Campaign={id:string;title:string;body:string;target:string;status:string;sent_count:number;failed_count:number;created_at:string;sent_at:string|null};
 type Device={platform:string;count:number};
 type PushSettings={api_key:string|null;auth_domain:string|null;project_id:string|null;storage_bucket:string|null;messaging_sender_id:string|null;app_id:string|null;vapid_key:string|null};
-const input="mt-1 w-full rounded-xl border border-[#34473d] bg-[#0f1b15] outline-none focus:border-emerald-300/50 px-3 py-2.5 text-sm text-slate-100 outline-none focus:border-violet-400";
+const input="mt-1 w-full rounded-xl border border-[#34473d] bg-[#0f1b15] px-3 py-2.5 text-sm text-slate-100 outline-none focus:border-emerald-300/50";
 export function AdminNotifications(){
  const [title,setTitle]=useState(""),[body,setBody]=useState(""),[target,setTarget]=useState("all"),[link,setLink]=useState("/"),[imageUrl,setImageUrl]=useState(""),[campaigns,setCampaigns]=useState<Campaign[]>([]),[devices,setDevices]=useState<Device[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[pushSettings,setPushSettings]=useState<PushSettings>({api_key:"",auth_domain:"",project_id:"",storage_bucket:"",messaging_sender_id:"",app_id:"",vapid_key:""}),[fcmConfigured,setFcmConfigured]=useState(false),[savingSettings,setSavingSettings]=useState(false);
  async function load(){const r=await fetch("/api/admin/notifications",{cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load notification history");setCampaigns(d.campaigns||[]);setDevices(d.devices||[])}
