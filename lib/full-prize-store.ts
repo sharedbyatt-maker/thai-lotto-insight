@@ -1,6 +1,6 @@
 import{env}from"cloudflare:workers";
 import {prizeCompleteness,type FullPrizeDraw,type PrizeCategory} from "./full-ticket-checker";
-import {GLO_LATEST_API,GLO_RESOURCE_ID} from "./providers";
+import {GLO_RESOURCE_ID} from "./providers";
 import {logD1WriteAudit} from "./d1-write-audit";
 
 const db=()=>env.DB;
