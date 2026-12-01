@@ -57,22 +57,8 @@ async function hash(value: string): Promise<string> {
  * list. It is a preliminary secondary source until GLO independently confirms it.
  * Placeholder strings (xxxxxx/xxx/xx), missing categories and partial pages fail closed.
  */
-export async function fetchSanookFullDraw(drawDate: string): Promise<FullPrizeDraw> {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(drawDate)) throw new Error("Invalid Sanook draw date");
-  const [year, month, day] = drawDate.split("-");
-  const thaiPath = `${day}${month}${Number(year) + 543}`;
-  const sourceUrl = `${SANook_DETAIL_URL}/${thaiPath}/`;
-  const response = await fetch(sourceUrl, {
-    headers: {
-      accept: "text/html,application/xhtml+xml",
-      "user-agent": "Mozilla/5.0 (compatible; ThaiLottoInsight/3.2; +https://thai-lotto-insight.sharedbyatt.workers.dev)",
-    },
-    redirect: "follow",
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!response.ok) throw new Error(`Sanook HTTP ${response.status}`);
-  const html = await response.text();
-  if (html.length < 1000) throw new Error("Sanook returned an unexpectedly short page");
+export async function parseSanookFullDraw(html: string, drawDate: string, sourceUrl: string): Promise<FullPrizeDraw> {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(drawDate)) throw new Error("Invalid Sanook draw date");
   const text = normalizeText(html);
   if (!text.includes(`งวดวันที่ ${thaiDateLabel(drawDate)}`)) {
     throw new Error("Sanook page date does not match the requested draw");
@@ -116,4 +102,23 @@ export async function fetchSanookFullDraw(drawDate: string): Promise<FullPrizeDr
     throw new Error("Sanook page did not contain a complete, valid 173-number prize set");
   }
   return { ...draw, completeness };
+}
+
+export async function fetchSanookFullDraw(drawDate: string): Promise<FullPrizeDraw> {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(drawDate)) throw new Error("Invalid Sanook draw date");
+  const [year, month, day] = drawDate.split("-");
+  const thaiPath = `${day}${month}${Number(year) + 543}`;
+  const sourceUrl = `${SANook_DETAIL_URL}/${thaiPath}/`;
+  const response = await fetch(sourceUrl, {
+    headers: {
+      accept: "text/html,application/xhtml+xml",
+      "user-agent": "Mozilla/5.0 (compatible; ThaiLottoInsight/3.2; +https://thai-lotto-insight.sharedbyatt.workers.dev)",
+    },
+    redirect: "follow",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) throw new Error(`Sanook HTTP ${response.status}`);
+  const html = await response.text();
+  if (html.length < 1000) throw new Error("Sanook returned an unexpectedly short page");
+  return parseSanookFullDraw(html, drawDate, sourceUrl);
 }
