@@ -57,7 +57,7 @@ export async function persistFullPrizeDraw(draw: FullPrizeDraw, database = db())
     statements.push(database.prepare(`
       INSERT INTO v3_lottery_draws(draw_date,first_prize,front_3_1,front_3_2,last_3_1,last_3_2,last_2,
         source_name,source_url,source_resource_id,source_timestamp,source_hash,verification_status,validation_status,created_at,updated_at)
-      SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,'valid',?,?
+      SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,'valid',?,?
       WHERE EXISTS (SELECT 1 FROM v3_full_prize_draws WHERE draw_date=? AND source_hash=? AND is_active=1)
       ON CONFLICT(draw_date) DO UPDATE SET first_prize=excluded.first_prize,front_3_1=excluded.front_3_1,
         front_3_2=excluded.front_3_2,last_3_1=excluded.last_3_1,last_3_2=excluded.last_3_2,last_2=excluded.last_2,
