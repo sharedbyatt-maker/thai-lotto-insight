@@ -21,7 +21,7 @@ const normalizeText = (html: string) => thaiDigits(html
 
 export function findSanookDetailUrl(homeHtml: string, drawDate: string): string | null {
   const expectedDate = thaiDateLabel(drawDate);
-  const links = /<a\\b[^>]*href=["']([^"']*\\/lotto\\/check\\/[^"']*)["'][^>]*>[\\s\\S]*?<\\/a>/gi;
+  const links = /<a\b[^>]*href=["']([^"']*\/lotto\/check\/[^"']*)["'][^>]*>[\s\S]*?<\/a>/gi;
   for (const match of homeHtml.matchAll(links)) {
     const index = match.index ?? 0;
     const context = homeHtml.slice(Math.max(0, index - 500), Math.min(homeHtml.length, index + match[0].length + 500));
