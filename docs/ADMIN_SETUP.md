@@ -34,7 +34,7 @@ If the password is lost after the bootstrap secret has been removed, restore acc
 
 The push system uses Firebase Cloud Messaging for web and Android tokens. The database stores device tokens and campaign delivery counts. Users must explicitly opt in on the website or install an Android app build that registers its FCM token. A browser being closed is supported by the Firebase service worker; delivery still depends on browser/OS notification permissions and device connectivity.
 
-Configure the following Worker **Variables** in Cloudflare (values are Firebase web-app configuration and are public by design):
+In **Admin → Push notifications → Firebase connection**, paste the following Firebase web-app configuration values (they are public web-client configuration, not server secrets):
 - `FIREBASE_API_KEY`
 - `FIREBASE_AUTH_DOMAIN`
 - `FIREBASE_PROJECT_ID`
@@ -43,7 +43,7 @@ Configure the following Worker **Variables** in Cloudflare (values are Firebase 
 - `FIREBASE_APP_ID`
 - `FIREBASE_VAPID_KEY` (Firebase Console → Project settings → Cloud Messaging → Web Push certificates)
 
-Configure `FCM_SERVICE_ACCOUNT_JSON` as a Cloudflare **Secret**, using a service-account JSON with permission to send Firebase Cloud Messaging messages. Never put this JSON in GitHub source, a public variable, or the browser. The Worker exchanges it for a short-lived OAuth access token using WebCrypto and sends through the FCM HTTP v1 API.
+Configure `FCM_SERVICE_ACCOUNT_JSON` as a Cloudflare Worker **Secret**, using a service-account JSON with permission to send Firebase Cloud Messaging messages. This is the only Firebase value that must remain server-side. Never put this JSON in GitHub source, a public variable, or the browser. The Worker exchanges it for a short-lived OAuth access token using WebCrypto and sends through the FCM HTTP v1 API.
 
 The website displays an **Enable notifications** opt-in in its footer. Permission is requested only after a visitor clicks. In Firebase Console, add the production website hostname to the relevant Firebase project authorized domains if your project setup requires it.
 
