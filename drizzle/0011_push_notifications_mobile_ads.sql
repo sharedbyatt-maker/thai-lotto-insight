@@ -42,3 +42,17 @@ CREATE TABLE `v3_mobile_ad_config` (
 );
 --> statement-breakpoint
 INSERT OR IGNORE INTO `v3_mobile_ad_config` (`id`,`enabled`,`test_mode`,`updated_at`) VALUES (1,0,1,CURRENT_TIMESTAMP);
+--> statement-breakpoint
+CREATE TABLE `v3_push_settings` (
+  `id` INTEGER PRIMARY KEY NOT NULL CHECK (`id` = 1),
+  `api_key` TEXT,
+  `auth_domain` TEXT,
+  `project_id` TEXT,
+  `storage_bucket` TEXT,
+  `messaging_sender_id` TEXT,
+  `app_id` TEXT,
+  `vapid_key` TEXT,
+  `updated_at` TEXT NOT NULL
+);
+--> statement-breakpoint
+INSERT OR IGNORE INTO `v3_push_settings` (`id`,`updated_at`) VALUES (1,CURRENT_TIMESTAMP);
