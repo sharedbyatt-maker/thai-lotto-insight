@@ -57,7 +57,7 @@ export async function persistFullPrizeDraw(draw: FullPrizeDraw, database = db())
     statements.push(database.prepare(`
       INSERT INTO v3_lottery_draws(draw_date,first_prize,front_3_1,front_3_2,last_3_1,last_3_2,last_2,
         source_name,source_url,source_resource_id,source_timestamp,source_hash,verification_status,validation_status,created_at,updated_at)
-      SELECT ?,?,?,?,?,?,?,?,?,?,?,?,'api_validated','valid',?,?
+      SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,'valid',?,?
       WHERE EXISTS (SELECT 1 FROM v3_full_prize_draws WHERE draw_date=? AND source_hash=? AND is_active=1)
       ON CONFLICT(draw_date) DO UPDATE SET first_prize=excluded.first_prize,front_3_1=excluded.front_3_1,
         front_3_2=excluded.front_3_2,last_3_1=excluded.last_3_1,last_3_2=excluded.last_3_2,last_2=excluded.last_2,
@@ -70,7 +70,7 @@ export async function persistFullPrizeDraw(draw: FullPrizeDraw, database = db())
          OR v3_lottery_draws.front_3_1 <> excluded.front_3_1 OR v3_lottery_draws.front_3_2 <> excluded.front_3_2
          OR v3_lottery_draws.last_3_1 <> excluded.last_3_1 OR v3_lottery_draws.last_3_2 <> excluded.last_3_2
     `).bind(draw.drawDate,draw.firstPrize,...draw.front3,...draw.last3,draw.last2,draw.source,draw.sourceUrl,
-      draw.sourceUrl === GLO_LATEST_API ? "0846af20-af93-498c-91d9-644a885733f7" : GLO_RESOURCE_ID,draw.verifiedAt,draw.sourceHash,now,now,draw.drawDate,draw.sourceHash));
+      draw.source === "Government Lottery Office (GLO)" ? GLO_RESOURCE_ID : "sanook-lotto-page",draw.verifiedAt,draw.sourceHash,draw.source === "Government Lottery Office (GLO)" ? "api_validated" : "sanook_preliminary",now,now,draw.drawDate,draw.sourceHash));
   }
   const summaryIndex = hasSummary ? statements.length - 1 : -1;
   if (hasSummary) {
