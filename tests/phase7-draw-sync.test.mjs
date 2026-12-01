@@ -43,7 +43,7 @@ test("scheduled sync uses three Bangkok checkpoints and catches up a missing pri
   assert.equal(isDrawSyncWindow(new Date("2026-12-01T08:05:00Z")), false);
   assert.equal(scheduledDrawDate(new Date("2026-12-01T09:00:00Z")), "2026-12-01");
   assert.equal(scheduledDrawDate(new Date("2026-12-02T09:00:00Z")), "2026-12-01");
-  assert.match(source, /latest\.draw_date >= targetDate/);
+  assert.match(source, /latest\.completeness === "FULL_PRIZE_SET_VERIFIED"/);\n  assert.match(source, /latest\.entry_count === 173/);
   assert.match(source, /draw\.drawDate !== targetDate/);
   assert.match(source, /status:"waiting"/);
   assert.match(read("worker/index.ts"), /scheduled/);
