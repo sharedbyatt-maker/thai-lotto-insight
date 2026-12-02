@@ -6,6 +6,7 @@ import {ArrowRight,ShieldCheck,TicketCheck} from "lucide-react";
 import {beginWinnerSound} from "../lib/winner-sound";
 import {PublicHeader,PublicFooter} from "./public-shell";
 import {AdSlot} from "./ad-slot";
+import {PushNotificationOptIn} from "./push-notification-optin";
 import {useLanguage} from "./language-provider";
 import type {readPublicHome} from "../lib/public-draws";
 
@@ -48,6 +49,7 @@ export default function Home({data}:{data:Data}){
    <div className="home-recent-heading"><div><span className="section-eyebrow">{t.recent}</span><h2>{t.previous}</h2></div><Link href="/results">{t.all}<ArrowRight size={15}/></Link></div>
    <div className="home-recent-grid">{draws.map((draw,index)=><article className="home-recent-card" key={draw.drawDate}><header><span>{index===0?"LATEST":"DRAW"}</span><time>{draw.drawDate}</time></header><b>{draw.firstPrize}</b><div><span>{t.front} <strong>{draw.front31} · {draw.front32}</strong></span><span>{t.last3} <strong>{draw.last31} · {draw.last32}</strong></span><span>{t.last2} <strong>{draw.last2}</strong></span></div><footer><Link href={`/results/${draw.drawDate}`}>{t.view}<ArrowRight size={13}/></Link><Link href={`/check?date=${draw.drawDate}`}>{t.checkLink}<TicketCheck size={13}/></Link></footer></article>)}</div>
   </section>
+  <PushNotificationOptIn/>
   <PublicFooter/>
  </main>
 }
