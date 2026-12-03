@@ -2,10 +2,10 @@ import test from"node:test";
 import assert from"node:assert/strict";
 import{readFileSync}from"node:fs";
 const read=path=>readFileSync(new URL(`../${path}`,import.meta.url),"utf8");
-test("public pages server-render from purpose-specific readers and defer Pattern Lab",()=>{
+test("public pages server-render from purpose-specific readers without fetching hidden Pattern Lab sections",()=>{
   assert.match(read("app/page.tsx"),/readPublicHome/);
   assert.match(read("app/2-digit/page.tsx"),/await readPredictionCenter/);
-  assert.match(read("app/2-digit/prediction-center.tsx"),/onToggle=.*loadPattern/);
+  assert.doesNotMatch(read("app/2-digit/prediction-center.tsx"),/readPublicPatternLab|loadPattern|patternLab/);
   assert.doesNotMatch(read("app/api/prediction-center/route.ts"),/dashboard/);
   assert.doesNotMatch(read("lib/public-draws.ts"),/recentFullDraws/);
 });
