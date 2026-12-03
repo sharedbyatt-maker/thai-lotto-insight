@@ -11,7 +11,6 @@ const copy = {
     scanImageBusy: "Reading image…",
     scanImageHint: "Choose a clear photo of the ticket code.",
     scan: "Scan QR / barcode",
-    officialScan: "For full GLO Data Matrix verification, use the official GLO app:",
     stopScan: "Stop camera",
     scanHint: "Point your camera at the ticket QR code or barcode. Scanning happens on this device.",
     scanUnsupported: "Camera scanning is not supported in this browser. Enter the 6-digit number manually.",
@@ -23,7 +22,6 @@ const copy = {
     scanImageBusy: "กำลังอ่านรูป…",
     scanImageHint: "เลือกรูปถ่ายรหัสบนสลากที่ชัดเจน",
     scan: "สแกน QR / บาร์โค้ด",
-    officialScan: "หากต้องการตรวจ Data Matrix ของ GLO โดยตรง ใช้แอปทางการ:",
     stopScan: "ปิดกล้อง",
     scanHint: "หันกล้องไปที่ QR code หรือบาร์โค้ดบนสลาก การสแกนทำงานบนอุปกรณ์นี้",
     scanUnsupported: "เบราว์เซอร์นี้ไม่รองรับการสแกนด้วยกล้อง กรุณากรอกเลข 6 หลักเอง",
@@ -35,7 +33,6 @@ const copy = {
     scanImageBusy: "ပုံကို ဖတ်နေပါတယ်…",
     scanImageHint: "ထီလက်မှတ်ပေါ်က Code ကို ကြည်လင်တဲ့ပုံရွေးပါ။",
     scan: "QR / Barcode ဖတ်မယ်",
-    officialScan: "GLO Data Matrix ကို တိုက်ရိုက်အတည်ပြုရန် Official App ကို သုံးပါ။",
     stopScan: "ကင်မရာပိတ်မယ်",
     scanHint: "ထီလက်မှတ်ပေါ်က QR သို့မဟုတ် Barcode ကို ကင်မရာနဲ့ချိန်ပါ။ ဖတ်ရှုမှုကို ဒီစက်ထဲမှာပဲ လုပ်ဆောင်ပါတယ်။",
     scanUnsupported: "ဒီ Browser မှာ ကင်မရာ Scan မရသေးပါ။ နံပါတ် ၆ လုံးကို ကိုယ်တိုင်ထည့်ပါ။",
@@ -106,7 +103,6 @@ useEffect(()=>{
     {imageBusy ? c.scanImageBusy : c.scanImage}
    </label>
   </div>
-  <small>{c.officialScan} <a href="https://play.google.com/store/apps/details?id=th.or.glo.glolotteryapp" target="_blank" rel="noreferrer">Android</a> · <a href="https://apps.apple.com/th/app/glo-lottery-official/id1468862244" target="_blank" rel="noreferrer">iPhone</a></small>
   {scanning&&<><video ref={videoRef} muted playsInline className="home-checker-video"/><p>{c.scanHint}</p></>}
   {scanMessage&&<p role="status">{scanMessage}</p>}
  </div>;
