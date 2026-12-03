@@ -1,10 +1,21 @@
-import test from"node:test";import assert from"node:assert/strict";import{readFileSync}from"node:fs";import{phase6dCopy}from"../lib/phase6d-copy.ts";
+import test from"node:test";import assert from"node:assert/strict";import{readFileSync}from"node:fs";import{phase6dCopy}from"../lib/phase6d-copy.ts";import{ticketCheckerHref}from"../lib/ticket-check-link.ts";
 const read=path=>readFileSync(new URL(`../${path}`,import.meta.url),"utf8");
 test("Phase 6D copy has exact Myanmar Thai English parity",()=>{const expected=Object.keys(phase6dCopy.en).sort();for(const language of["my","th","en"])assert.deepEqual(Object.keys(phase6dCopy[language]).sort(),expected)});
 test("premium homepage and prediction center consume localized UX copy",()=>{for(const path of["components/home-page.tsx","app/2-digit/prediction-center.tsx"])assert.match(read(path),/phase6dCopy\[language\]/);assert.doesNotMatch(read("app/page.tsx"),/>Check my ticket</)});
-test("ticket checker localizes network and suspense states",()=>{const source=read("app/check/page.tsx");assert.match(source,/pc\.networkError/);assert.match(source,/loadingChecker/);assert.match(source,/role="status"/)});
-test("core discovery routes have canonical descriptive metadata",()=>{for(const route of["check","2-digit","history","methodology"]){const source=read(`app/${route}/layout.tsx`);assert.match(source,/description:/);assert.match(source,/canonical:/)}});
-test("robots exposes public discovery surfaces and protects private routes",()=>{const source=read("app/robots.ts");for(const path of["/check","/number/"])assert.match(source,new RegExp(path.replace("/","\\/")));assert.doesNotMatch(source,/community|leaderboard|my-picks/);assert.match(source,/\/api\//)});
+test("the Home checker retains localized feedback, scanning and legacy links",()=>{
+ const source=read("components/home-page.tsx");
+ assert.match(source,/pc\.networkError/);
+ assert.match(source,/role="status"/);
+ assert.match(source,/HomeTicketScanner/);
+ assert.match(read("app/check/page.tsx"),/permanentRedirect\(ticketCheckerHref/);
+ assert.equal(ticketCheckerHref(),"/#ticket-checker");
+ assert.equal(ticketCheckerHref("2026-11-16","001345"),"/?date=2026-11-16&ticket=001345#ticket-checker");
+ assert.equal(ticketCheckerHref("//elsewhere","invalid"),"/#ticket-checker");
+ assert.doesNotMatch(read("components/public-shell.tsx"),/href:"\/check"/);
+ assert.doesNotMatch(read("app/sitemap.ts"),/"\/check"/);
+});
+test("core discovery routes have canonical descriptive metadata",()=>{for(const route of["2-digit","history","methodology"]){const source=read(`app/${route}/layout.tsx`);assert.match(source,/description:/);assert.match(source,/canonical:/)}});
+test("robots exposes public discovery surfaces and protects private routes",()=>{const source=read("app/robots.ts");for(const path of["/results","/number/"])assert.match(source,new RegExp(path.replace("/","\\/")));assert.doesNotMatch(source,/community|leaderboard|my-picks/);assert.match(source,/\/api\//)});
 test("keyboard focus, touch targets and reduced motion remain accessible",()=>{const source=read("app/globals.css");assert.match(source,/:focus-visible/);assert.match(source,/min-height:2\.75rem/);assert.match(source,/prefers-reduced-motion:reduce/)});
 test("WebSite schema declares supported languages without a fake search action",()=>{const source=read("app/layout.tsx");assert.match(source,/inLanguage:\["my","th","en"\]/);assert.doesNotMatch(source,/SearchAction/)});
 test("Phase 6D never writes immutable prediction records",()=>{const source=["app/page.tsx","app/2-digit/prediction-center.tsx","lib/phase6d-copy.ts","app/layout.tsx"].map(read).join("\n");assert.doesNotMatch(source,/(UPDATE|DELETE FROM|INSERT INTO)\s+v3_predictions/i)});
