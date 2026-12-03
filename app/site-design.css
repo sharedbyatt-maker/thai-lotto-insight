@@ -537,7 +537,7 @@
   color: var(--site-muted) !important;
   box-shadow: none;
   font-size: var(--site-label);
-  font-weight: 580;
+  font-weight: 450;
   font-variant-numeric: tabular-nums;
 }
 
@@ -551,12 +551,19 @@
 #main-content .home-main-prizes .home-prize-numbers {
   display: grid !important;
   padding: 0;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: .4rem;
+  grid-template-columns: repeat(2, minmax(0, 3.55rem));
+  justify-content: end;
+  column-gap: .45rem;
 }
 
 #main-content .home-main-prizes .home-prize-numbers > b {
-  justify-content: end;
+  justify-content: center;
+  min-height: 2.35rem;
+  border-radius: .5rem;
+  background: var(--site-active) !important;
+  color: var(--site-accent) !important;
+  font-size: 1.25rem;
+  line-height: 1.2;
 }
 
 #main-content .home-main-prizes .home-prize-numbers > b:only-child {
@@ -604,7 +611,9 @@
 
 #main-content .home-more-prizes .home-prize-numbers > b {
   justify-content: start;
-  font-size: var(--site-body);
+  color: var(--site-accent) !important;
+  font-size: 1rem;
+  line-height: 1.4;
 }
 
 #main-content .home-more-prizes > summary,
