@@ -17,7 +17,7 @@ type Data = Awaited<ReturnType<typeof readPublicHome>> | {status:"source_error";
 
 const phase6dCopy={
   en:{morePrizes:"Other prize categories",found:"Matching number found",title:"Thai lottery results",drawTitle:"Latest draw",full:"FULL PRIZE RESULTS",fullVerified:"Verified by GLO",partial:"Partial results",first:"First prize",near:"Near first prize",second:"Second prize",third:"Third prize",fourth:"Fourth prize",fifth:"Fifth prize",front:"Front 3 digits",last3:"Last 3 digits",last2:"Last 2 digits",unavailable:"Waiting for result",details:"Full draw details",missing:"Full prize list is not available yet",missingInfo:"We will not invent missing numbers. Open the results archive for verified data.",archive:"Open results archive",checkTitle:"Check your ticket",ticket:"Ticket number",check:"Check ticket",checking:"Checking…",scan:"Scan QR / barcode / ticket photo",win:"WINNING TICKET",lose:"NO PRIZE MATCH",incomplete:"INCOMPLETE PRIZE DATA",fullData:"Full prize set verified",summary:"Summary data only",invalid:"Enter exactly 6 digits.",failed:"Could not check right now. Please try again.",unknown:"Unable to check this ticket."},
-  my:{morePrizes:"အခြားဆုများ",found:"နံပါတ်ကိုက်ညီမှုတွေ့ရှိ",title:"ထိုင်းထီရလဒ်များ",drawTitle:"နောက်ဆုံးထီရလဒ်",full:"ဆုစာရင်းအပြည့်အစုံ",fullVerified:"အပြည့်အဝအတည်ပြုပြီး",partial:"အချက်အလက်တစ်စိတ်တစ်ပိုင်း",first:"ပထမဆု",near:"ပထမဆုဘေးကပ်",second:"ဒုတိယဆု",third:"တတိယဆု",fourth:"စတုတ္ထဆု",fifth:"ပဉ္စမဆု",front:"ရှေ့ ၃ လုံး",last3:"နောက် ၃ လုံး",last2:"နောက်ဆုံး ၂ လုံး",unavailable:"ရလဒ်မရသေးပါ",details:"ရလဒ်အသေးစိတ်",missing:"ဆုစာရင်းအပြည့်အစုံ မရရှိသေးပါ",missingInfo:"မရှိသေးသော နံပါတ်များကို ခန့်မှန်းမပြပါ။ အတည်ပြုထားသော ရလဒ်မှတ်တမ်းကို ကြည့်ပါ။",archive:"ရလဒ်မှတ်တမ်းကြည့်ရန်",checkTitle:"သင့်ထီလက်မှတ်ကို တိုက်ပါ",ticket:"ထီနံပါတ်",check:"ထီတိုက်မယ်",checking:"စစ်ဆေးနေသည်…",scan:"QR / Barcode / လက်မှတ်ပုံ Scan",win:"ဆုရလက်မှတ်",lose:"ဆုမပေါက်ပါ",incomplete:"ဆုဒေတာ မပြည့်စုံသေးပါ",fullData:"ဆုစာရင်းအပြည့်အစုံ အတည်ပြုပြီး",summary:"အကျဉ်းချုပ်ဒေတာသာ ရှိသည်",invalid:"ဂဏန်း ၆ လုံး အတိအကျ ထည့်ပါ။",failed:"ယခုအချိန်တွင် စစ်ဆေးမရပါ။ ထပ်မံကြိုးစားပါ။",unknown:"ထီလက်မှတ်ကို စစ်ဆေးမရပါ။"},
+  my:{morePrizes:"အခြားဆုများ",found:"နံပါတ်ကိုက်ညီမှုတွေ့ရှိ",title:"ထိုင်းထီရလဒ်များ",drawTitle:"နောက်ဆုံးထီရလဒ်",full:"ဆုစာရင်းအပြည့်အစုံ",fullVerified:"GLO အတည်ပြုပြီး",partial:"အချက်အလက်တစ်စိတ်တစ်ပိုင်း",first:"ပထမဆု",near:"ပထမဆုဘေးကပ်",second:"ဒုတိယဆု",third:"တတိယဆု",fourth:"စတုတ္ထဆု",fifth:"ပဉ္စမဆု",front:"ရှေ့ ၃ လုံး",last3:"နောက် ၃ လုံး",last2:"နောက်ဆုံး ၂ လုံး",unavailable:"ရလဒ်မရသေးပါ",details:"ရလဒ်အသေးစိတ်",missing:"ဆုစာရင်းအပြည့်အစုံ မရရှိသေးပါ",missingInfo:"မရှိသေးသော နံပါတ်များကို ခန့်မှန်းမပြပါ။ အတည်ပြုထားသော ရလဒ်မှတ်တမ်းကို ကြည့်ပါ။",archive:"ရလဒ်မှတ်တမ်းကြည့်ရန်",checkTitle:"သင့်ထီလက်မှတ်ကို တိုက်ပါ",ticket:"ထီနံပါတ်",check:"ထီတိုက်မယ်",checking:"စစ်ဆေးနေသည်…",scan:"QR / Barcode / လက်မှတ်ပုံ Scan",win:"ဆုရလက်မှတ်",lose:"ဆုမပေါက်ပါ",incomplete:"ဆုဒေတာ မပြည့်စုံသေးပါ",fullData:"ဆုစာရင်းအပြည့်အစုံ အတည်ပြုပြီး",summary:"အကျဉ်းချုပ်ဒေတာသာ ရှိသည်",invalid:"ဂဏန်း ၆ လုံး အတိအကျ ထည့်ပါ။",failed:"ယခုအချိန်တွင် စစ်ဆေးမရပါ။ ထပ်မံကြိုးစားပါ။",unknown:"ထီလက်မှတ်ကို စစ်ဆေးမရပါ။"},
   th:{morePrizes:"รางวัลอื่น ๆ",found:"พบหมายเลขตรงกัน",title:"ผลสลากกินแบ่งรัฐบาล",drawTitle:"ผลรางวัลงวดล่าสุด",full:"ผลรางวัลทั้งหมด",fullVerified:"ยืนยันครบถ้วน",partial:"ข้อมูลบางส่วน",first:"รางวัลที่ 1",near:"เลขข้างเคียงรางวัลที่ 1",second:"รางวัลที่ 2",third:"รางวัลที่ 3",fourth:"รางวัลที่ 4",fifth:"รางวัลที่ 5",front:"เลขหน้า 3 ตัว",last3:"เลขท้าย 3 ตัว",last2:"เลขท้าย 2 ตัว",unavailable:"ยังไม่มีผล",details:"รายละเอียดผลรางวัล",missing:"ยังไม่มีข้อมูลรางวัลครบชุด",missingInfo:"เราจะไม่คาดเดาเลขที่ขาดหาย กรุณาดูคลังผลรางวัลที่ตรวจสอบแล้ว",archive:"เปิดคลังผลรางวัล",checkTitle:"ตรวจสลากของคุณ",ticket:"หมายเลขสลาก",check:"ตรวจสลาก",checking:"กำลังตรวจ…",scan:"สแกน QR / บาร์โค้ด / รูปสลาก",win:"ถูกรางวัล",lose:"ไม่ถูกรางวัล",incomplete:"ข้อมูลรางวัลไม่ครบ",fullData:"ยืนยันข้อมูลรางวัลครบชุดแล้ว",summary:"มีเฉพาะข้อมูลสรุป",invalid:"กรุณากรอกตัวเลขให้ครบ 6 หลัก",failed:"ไม่สามารถตรวจได้ในขณะนี้ กรุณาลองอีกครั้ง",unknown:"ไม่สามารถตรวจสลากนี้ได้"}
 };
 
@@ -35,9 +35,18 @@ export default function Home({data,initialDate,initialTicket}:{data:Data;initial
    <div className="home-ticket-first" id="ticket-checker"><QuickTicketCheck key={`${initialDate}:${initialTicket}`} initialDate={initialDate} initialTicket={initialTicket} latestDate={full?.drawDate??data.latest?.drawDate??""} t={t}/></div>
    <div className="home-instant-grid">
     <section className="home-full-prizes" aria-label={t.full}>
-     {full?<><header><div><h2>{t.drawTitle}</h2><time dateTime={full.drawDate}>{full.drawDate}</time></div>{official&&<span className="home-completeness"><ShieldCheck size={16} aria-hidden="true"/>{full.completeness==="FULL_PRIZE_SET_VERIFIED"?t.fullVerified:t.partial}</span>}</header>
-      <div className="home-jackpot"><div><small>{t.first}</small><strong>{full.firstPrize||"—"}</strong></div><b className="home-prize-amount home-jackpot-amount">6,000,000 THB</b></div>
-      <div className="home-prize-grid">
+     {full?<><header>
+      <h2>{t.drawTitle}</h2>
+      <div className="home-draw-meta">
+       <time dateTime={full.drawDate}>{full.drawDate}</time>
+       {official&&<span className="home-completeness"><ShieldCheck size={16} aria-hidden="true"/>{full.completeness==="FULL_PRIZE_SET_VERIFIED"?t.fullVerified:t.partial}</span>}
+      </div>
+     </header>
+      <div className="home-jackpot">
+       <div><small>{t.first}</small><span className="home-jackpot-amount">6,000,000 THB</span></div>
+       <strong>{full.firstPrize||"—"}</strong>
+      </div>
+      <div className="home-prize-grid home-main-prizes">
        <PrizeGroup title={t.front} values={full.front3} unavailable={t.unavailable} amount="4,000 THB"/>
        <PrizeGroup title={t.last3} values={full.last3} unavailable={t.unavailable} amount="4,000 THB"/>
        <PrizeGroup title={t.last2} values={full.last2?[full.last2]:[]} unavailable={t.unavailable} amount="2,000 THB"/>
@@ -63,7 +72,17 @@ export default function Home({data,initialDate,initialTicket}:{data:Data;initial
  </main>
 }
 
-function PrizeGroup({title,values,unavailable,amount}:{title:string;values:string[];unavailable:string;amount:string}){return <section className="home-prize-group"><header><div><small>{title}</small></div><strong className="home-prize-amount">{amount}</strong></header><div className="home-prize-numbers">{values.length?values.map((n,i)=><b key={title+"-"+i}>{n}</b>):<span className="home-prize-unavailable">{unavailable}</span>}</div></section>}
+function PrizeGroup({title,values,unavailable,amount}:{title:string;values:string[];unavailable:string;amount:string}){
+ return <section className="home-prize-group">
+  <header>
+   <h3>{title}</h3>
+   <span className="home-prize-amount">{amount}</span>
+  </header>
+  <div className="home-prize-numbers">
+   {values.length?values.map((number,index)=><b key={index}>{number}</b>):<span className="home-prize-unavailable">{unavailable}</span>}
+  </div>
+ </section>
+}
 function QuickTicketCheck({latestDate,initialDate,initialTicket,t}:{latestDate:string;initialDate:string;initialTicket:string;t:typeof phase6dCopy.en}){
  const {language}=useLanguage();
  const pc=sharedCopy[language];
