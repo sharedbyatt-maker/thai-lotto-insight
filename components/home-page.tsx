@@ -1,9 +1,7 @@
 "use client";
-import {ticketCheckerHref} from "../lib/ticket-check-link";
-
 import Link from "next/link";
 import {FormEvent,useCallback,useState} from "react";
-import {ArrowRight,ShieldCheck,TicketCheck} from "lucide-react";
+import {ArrowRight,ShieldCheck} from "lucide-react";
 import {beginWinnerSound} from "../lib/winner-sound";
 import {PublicHeader,PublicFooter} from "./public-shell";
 import {AdSlot} from "./ad-slot";
@@ -15,23 +13,29 @@ import {useLanguage} from "./language-provider";
 import type {readPublicHome} from "../lib/public-draws";
 
 // Preserve the prediction payload contract; homepage results UI does not render predictions. data.lockedPrediction?.picks remains separate.
-type Data = Awaited<ReturnType<typeof readPublicHome>> | {status:"source_error";latest?:never;recentDraws?:never;latestFullDraw?:never;drawCount?:never;lockedPrediction?:never;dataMeta?:never};
+type Data = Awaited<ReturnType<typeof readPublicHome>> | {status:"source_error";latest?:never;latestFullDraw?:never;drawCount?:never;lockedPrediction?:never;dataMeta?:never};
 
 const phase6dCopy={
-  en:{morePrizes:"Other prize categories",found:"Matching number found",eyebrow:"THAI LOTTERY",title:"Lottery results",intro:"See the latest available prize numbers and check your ticket.",verified:"Verified source",full:"FULL PRIZE RESULTS",fullVerified:"FULLY VERIFIED",partial:"PARTIAL DATA",first:"FIRST PRIZE",near:"Near first prize",second:"Second prize",third:"Third prize",fourth:"Fourth prize",fifth:"Fifth prize",front:"Front 3 digits",last3:"Last 3 digits",last2:"Last 2 digits",unavailable:"Waiting for result",details:"Full draw details",missing:"Full prize list is not available yet",missingInfo:"We will not invent missing numbers. Open the results archive for verified data.",archive:"Open results archive",checkTitle:"Check your ticket",ticket:"Ticket number",check:"Check ticket",checking:"Checking…",scan:"Scan QR / barcode / ticket photo",win:"WINNING TICKET",lose:"NO PRIZE MATCH",incomplete:"INCOMPLETE PRIZE DATA",fullData:"Full prize set verified",summary:"Summary data only",recent:"RECENT DRAWS",previous:"Previous verified results",all:"All draw history",view:"View",checkLink:"Check ticket",invalid:"Enter exactly 6 digits.",failed:"Could not check right now. Please try again.",unknown:"Unable to check this ticket."},
-  my:{morePrizes:"အခြားဆုများ",found:"နံပါတ်ကိုက်ညီမှုတွေ့ရှိ",eyebrow:"ထိုင်းထီ",title:"ထီရလဒ်များ",intro:"နောက်ဆုံးရ ဆုနံပါတ်တွေကို ကြည့်ပြီး ထီတိုက်နိုင်ပါတယ်။",verified:"အတည်ပြုရင်းမြစ်",full:"ဆုစာရင်းအပြည့်အစုံ",fullVerified:"အပြည့်အဝအတည်ပြုပြီး",partial:"အချက်အလက်တစ်စိတ်တစ်ပိုင်း",first:"ပထမဆု",near:"ပထမဆုဘေးကပ်",second:"ဒုတိယဆု",third:"တတိယဆု",fourth:"စတုတ္ထဆု",fifth:"ပဉ္စမဆု",front:"ရှေ့ ၃ လုံး",last3:"နောက် ၃ လုံး",last2:"နောက်ဆုံး ၂ လုံး",unavailable:"ရလဒ်မရသေးပါ",details:"ရလဒ်အသေးစိတ်",missing:"ဆုစာရင်းအပြည့်အစုံ မရရှိသေးပါ",missingInfo:"မရှိသေးသော နံပါတ်များကို ခန့်မှန်းမပြပါ။ အတည်ပြုထားသော ရလဒ်မှတ်တမ်းကို ကြည့်ပါ။",archive:"ရလဒ်မှတ်တမ်းကြည့်ရန်",checkTitle:"သင့်ထီလက်မှတ်ကို တိုက်ပါ",ticket:"ထီနံပါတ်",check:"ထီတိုက်မယ်",checking:"စစ်ဆေးနေသည်…",scan:"QR / Barcode / လက်မှတ်ပုံ Scan",win:"ဆုရလက်မှတ်",lose:"ဆုမပေါက်ပါ",incomplete:"ဆုဒေတာ မပြည့်စုံသေးပါ",fullData:"ဆုစာရင်းအပြည့်အစုံ အတည်ပြုပြီး",summary:"အကျဉ်းချုပ်ဒေတာသာ ရှိသည်",recent:"နောက်ဆုံးထွက်ရလဒ်များ",previous:"ယခင်အတည်ပြုရလဒ်များ",all:"ရလဒ်မှတ်တမ်းအားလုံး",view:"ကြည့်ရန်",checkLink:"ထီတိုက်ရန်",invalid:"ဂဏန်း ၆ လုံး အတိအကျ ထည့်ပါ။",failed:"ယခုအချိန်တွင် စစ်ဆေးမရပါ။ ထပ်မံကြိုးစားပါ။",unknown:"ထီလက်မှတ်ကို စစ်ဆေးမရပါ။"},
-  th:{morePrizes:"รางวัลอื่น ๆ",found:"พบหมายเลขตรงกัน",eyebrow:"สลากกินแบ่งรัฐบาล",title:"ผลสลากกินแบ่ง",intro:"ดูเลขรางวัลล่าสุดที่มีและตรวจสลากได้ทันที",verified:"แหล่งข้อมูลที่ยืนยันแล้ว",full:"ผลรางวัลทั้งหมด",fullVerified:"ยืนยันครบถ้วน",partial:"ข้อมูลบางส่วน",first:"รางวัลที่ 1",near:"เลขข้างเคียงรางวัลที่ 1",second:"รางวัลที่ 2",third:"รางวัลที่ 3",fourth:"รางวัลที่ 4",fifth:"รางวัลที่ 5",front:"เลขหน้า 3 ตัว",last3:"เลขท้าย 3 ตัว",last2:"เลขท้าย 2 ตัว",unavailable:"ยังไม่มีผล",details:"รายละเอียดผลรางวัล",missing:"ยังไม่มีข้อมูลรางวัลครบชุด",missingInfo:"เราจะไม่คาดเดาเลขที่ขาดหาย กรุณาดูคลังผลรางวัลที่ตรวจสอบแล้ว",archive:"เปิดคลังผลรางวัล",checkTitle:"ตรวจสลากของคุณ",ticket:"หมายเลขสลาก",check:"ตรวจสลาก",checking:"กำลังตรวจ…",scan:"สแกน QR / บาร์โค้ด / รูปสลาก",win:"ถูกรางวัล",lose:"ไม่ถูกรางวัล",incomplete:"ข้อมูลรางวัลไม่ครบ",fullData:"ยืนยันข้อมูลรางวัลครบชุดแล้ว",summary:"มีเฉพาะข้อมูลสรุป",recent:"ผลสลากล่าสุด",previous:"ผลรางวัลที่ตรวจสอบก่อนหน้า",all:"ประวัติผลรางวัลทั้งหมด",view:"ดู",checkLink:"ตรวจสลาก",invalid:"กรุณากรอกตัวเลขให้ครบ 6 หลัก",failed:"ไม่สามารถตรวจได้ในขณะนี้ กรุณาลองอีกครั้ง",unknown:"ไม่สามารถตรวจสลากนี้ได้"}
+  en:{morePrizes:"Other prize categories",found:"Matching number found",eyebrow:"THAI LOTTERY",title:"Lottery results",intro:"See the latest available prize numbers and check your ticket.",verified:"Verified source",full:"FULL PRIZE RESULTS",fullVerified:"FULLY VERIFIED",partial:"PARTIAL DATA",first:"FIRST PRIZE",near:"Near first prize",second:"Second prize",third:"Third prize",fourth:"Fourth prize",fifth:"Fifth prize",front:"Front 3 digits",last3:"Last 3 digits",last2:"Last 2 digits",unavailable:"Waiting for result",details:"Full draw details",missing:"Full prize list is not available yet",missingInfo:"We will not invent missing numbers. Open the results archive for verified data.",archive:"Open results archive",checkTitle:"Check your ticket",ticket:"Ticket number",check:"Check ticket",checking:"Checking…",scan:"Scan QR / barcode / ticket photo",win:"WINNING TICKET",lose:"NO PRIZE MATCH",incomplete:"INCOMPLETE PRIZE DATA",fullData:"Full prize set verified",summary:"Summary data only",invalid:"Enter exactly 6 digits.",failed:"Could not check right now. Please try again.",unknown:"Unable to check this ticket."},
+  my:{morePrizes:"အခြားဆုများ",found:"နံပါတ်ကိုက်ညီမှုတွေ့ရှိ",eyebrow:"ထိုင်းထီ",title:"ထီရလဒ်များ",intro:"နောက်ဆုံးရ ဆုနံပါတ်တွေကို ကြည့်ပြီး ထီတိုက်နိုင်ပါတယ်။",verified:"အတည်ပြုရင်းမြစ်",full:"ဆုစာရင်းအပြည့်အစုံ",fullVerified:"အပြည့်အဝအတည်ပြုပြီး",partial:"အချက်အလက်တစ်စိတ်တစ်ပိုင်း",first:"ပထမဆု",near:"ပထမဆုဘေးကပ်",second:"ဒုတိယဆု",third:"တတိယဆု",fourth:"စတုတ္ထဆု",fifth:"ပဉ္စမဆု",front:"ရှေ့ ၃ လုံး",last3:"နောက် ၃ လုံး",last2:"နောက်ဆုံး ၂ လုံး",unavailable:"ရလဒ်မရသေးပါ",details:"ရလဒ်အသေးစိတ်",missing:"ဆုစာရင်းအပြည့်အစုံ မရရှိသေးပါ",missingInfo:"မရှိသေးသော နံပါတ်များကို ခန့်မှန်းမပြပါ။ အတည်ပြုထားသော ရလဒ်မှတ်တမ်းကို ကြည့်ပါ။",archive:"ရလဒ်မှတ်တမ်းကြည့်ရန်",checkTitle:"သင့်ထီလက်မှတ်ကို တိုက်ပါ",ticket:"ထီနံပါတ်",check:"ထီတိုက်မယ်",checking:"စစ်ဆေးနေသည်…",scan:"QR / Barcode / လက်မှတ်ပုံ Scan",win:"ဆုရလက်မှတ်",lose:"ဆုမပေါက်ပါ",incomplete:"ဆုဒေတာ မပြည့်စုံသေးပါ",fullData:"ဆုစာရင်းအပြည့်အစုံ အတည်ပြုပြီး",summary:"အကျဉ်းချုပ်ဒေတာသာ ရှိသည်",invalid:"ဂဏန်း ၆ လုံး အတိအကျ ထည့်ပါ။",failed:"ယခုအချိန်တွင် စစ်ဆေးမရပါ။ ထပ်မံကြိုးစားပါ။",unknown:"ထီလက်မှတ်ကို စစ်ဆေးမရပါ။"},
+  th:{morePrizes:"รางวัลอื่น ๆ",found:"พบหมายเลขตรงกัน",eyebrow:"สลากกินแบ่งรัฐบาล",title:"ผลสลากกินแบ่ง",intro:"ดูเลขรางวัลล่าสุดที่มีและตรวจสลากได้ทันที",verified:"แหล่งข้อมูลที่ยืนยันแล้ว",full:"ผลรางวัลทั้งหมด",fullVerified:"ยืนยันครบถ้วน",partial:"ข้อมูลบางส่วน",first:"รางวัลที่ 1",near:"เลขข้างเคียงรางวัลที่ 1",second:"รางวัลที่ 2",third:"รางวัลที่ 3",fourth:"รางวัลที่ 4",fifth:"รางวัลที่ 5",front:"เลขหน้า 3 ตัว",last3:"เลขท้าย 3 ตัว",last2:"เลขท้าย 2 ตัว",unavailable:"ยังไม่มีผล",details:"รายละเอียดผลรางวัล",missing:"ยังไม่มีข้อมูลรางวัลครบชุด",missingInfo:"เราจะไม่คาดเดาเลขที่ขาดหาย กรุณาดูคลังผลรางวัลที่ตรวจสอบแล้ว",archive:"เปิดคลังผลรางวัล",checkTitle:"ตรวจสลากของคุณ",ticket:"หมายเลขสลาก",check:"ตรวจสลาก",checking:"กำลังตรวจ…",scan:"สแกน QR / บาร์โค้ด / รูปสลาก",win:"ถูกรางวัล",lose:"ไม่ถูกรางวัล",incomplete:"ข้อมูลรางวัลไม่ครบ",fullData:"ยืนยันข้อมูลรางวัลครบชุดแล้ว",summary:"มีเฉพาะข้อมูลสรุป",invalid:"กรุณากรอกตัวเลขให้ครบ 6 หลัก",failed:"ไม่สามารถตรวจได้ในขณะนี้ กรุณาลองอีกครั้ง",unknown:"ไม่สามารถตรวจสลากนี้ได้"}
 };
 
 export default function Home({data,initialDate,initialTicket}:{data:Data;initialDate:string;initialTicket:string}){
  const {language}=useLanguage();const t=phase6dCopy[language];
- const draws=data.status==="source_error"?[]:(data.recentDraws??[]);
  const full=data.latestFullDraw;
  const official = full?.source === "Government Lottery Office (GLO)" || full?.source === "GLO";
  return <main id="main-content" className="premium-home home-results-app" tabIndex={-1}>
   <PublicHeader/>
   <section className="home-instant" aria-labelledby="instant-results-title">
-   <div className="home-instant-head"><div><span className="section-eyebrow">{t.eyebrow}</span><h1 id="instant-results-title">{t.title}</h1><p>{t.intro}</p></div>{official&&<span className="home-verified-pill"><ShieldCheck size={15}/>{t.verified}</span>}</div>
+   <header className="home-instant-head">
+    <span className="section-eyebrow">{t.eyebrow}</span>
+    <div className="home-title-row">
+     <h1 id="instant-results-title">{t.title}</h1>
+     {official&&<span className="home-verified-pill"><ShieldCheck size={15} aria-hidden="true"/>{t.verified}</span>}
+    </div>
+    <p>{t.intro}</p>
+   </header>
    <div className="home-ticket-first" id="ticket-checker"><QuickTicketCheck key={`${initialDate}:${initialTicket}`} initialDate={initialDate} initialTicket={initialTicket} latestDate={full?.drawDate??data.latest?.drawDate??""} t={t}/></div>
    <AdSlot placement="home_inline"/>
    <div className="home-instant-grid">
@@ -57,8 +61,6 @@ export default function Home({data,initialDate,initialTicket}:{data:Data;initial
      </>:<div className="home-full-empty"><ShieldCheck size={22}/><b>{t.missing}</b><p>{t.missingInfo}</p><Link href="/results">{t.archive}<ArrowRight size={15}/></Link></div>}
     </section>
    </div>
-   <div className="home-recent-heading"><div><span className="section-eyebrow">{t.recent}</span><h2>{t.previous}</h2></div><Link href="/results">{t.all}<ArrowRight size={15}/></Link></div>
-   <div className="home-recent-grid">{draws.map((draw,index)=><article className="home-recent-card" key={draw.drawDate}><header><span>{index===0?"LATEST":"DRAW"}</span><time>{draw.drawDate}</time></header><b>{draw.firstPrize}</b><div><span>{t.front} <strong>{draw.front31} · {draw.front32}</strong></span><span>{t.last3} <strong>{draw.last31} · {draw.last32}</strong></span><span>{t.last2} <strong>{draw.last2}</strong></span></div><footer><Link href={`/results/${draw.drawDate}`}>{t.view}<ArrowRight size={13}/></Link><Link href={ticketCheckerHref(draw.drawDate)}>{t.checkLink}<TicketCheck size={13}/></Link></footer></article>)}</div>
   </section>
   <PublicFooter/>
  </main>
