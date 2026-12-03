@@ -530,6 +530,7 @@
 }
 
 #main-content .home-prize-group .home-prize-amount {
+  justify-content: start;
   padding: 0;
   border: 0;
   background: none !important;
@@ -548,9 +549,14 @@
 }
 
 #main-content .home-main-prizes .home-prize-numbers {
-  display: grid;
+  display: grid !important;
+  padding: 0;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: .4rem;
+}
+
+#main-content .home-main-prizes .home-prize-numbers > b {
+  justify-content: end;
 }
 
 #main-content .home-main-prizes .home-prize-numbers > b:only-child {
@@ -563,6 +569,7 @@
 }
 
 #main-content .home-prize-numbers > b {
+  min-width: 0;
   min-height: 0;
   padding: 0;
   border: 0 !important;
@@ -588,7 +595,8 @@
 }
 
 #main-content .home-more-prizes .home-prize-numbers {
-  display: grid;
+  display: grid !important;
+  padding: 0;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 4.55rem), 1fr));
   gap: .3rem .4rem;
   margin-top: .45rem;
