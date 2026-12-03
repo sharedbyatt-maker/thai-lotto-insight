@@ -19,8 +19,7 @@ test("canonical public output is sourced from the immutable prediction run",()=>
   assert.match(analysis,/eq\(predictionRuns\.drawDate,drawDate\)/);
   assert.match(analysis,/eq\(predictions\.runId,run\.id\)/);
   assert.match(page,/canonicalPicks\.slice\(0,5\)/);
-  assert.doesNotMatch(page,/LOCKED OUTPUT[\s\S]{0,300}outlook\.ranking\.slice\(0,5\)/);
-  assert.match(page,/EXPERIMENTAL CHALLENGER · NOT PROMOTED/);
+  assert.doesNotMatch(page,/outlook\.ranking|data-challenger-label/);
   assert.match(home,/data\.lockedPrediction\?\.picks/);
 });
 

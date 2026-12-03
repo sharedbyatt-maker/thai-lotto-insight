@@ -1,13 +1,12 @@
 "use client";
 import Link from"next/link";
 import type{readPredictionCenter}from"../../lib/public-analysis";
-import{BadgeCheck,CalendarClock,ChartNoAxesCombined,LockKeyhole,ShieldAlert}from"lucide-react";
+import{BadgeCheck,CalendarClock,LockKeyhole,ShieldAlert}from"lucide-react";
 import{PublicPage,DataMeta}from"../../components/public-shell";
 import{useLanguage}from"../../components/language-provider";
 import type{TranslationKey}from"../../lib/i18n";
 import{normalizeModelScore}from"../../lib/score-semantics";
 import{phase6dCopy}from"../../lib/phase6d-copy";
-const CHALLENGER_LABEL="EXPERIMENTAL CHALLENGER · NOT PROMOTED";
 const componentKeys:Record<string,TranslationKey>={digitBase:"digitBase",exactPair:"exactPair",recentPair:"recentPair",reverse:"reverseSignal",repeat:"repeatSignal",double:"doubleSignal",recentFrequency:"recentFrequency",longTermFrequency:"longTermFrequency",gap:"gap",pair:"pair",position:"position",momentum:"momentum"};
 type Analysis = Awaited<ReturnType<typeof readPredictionCenter>>;
 
@@ -16,7 +15,6 @@ export default function PredictionCenter({data: d}: {data: Analysis | null}) {
   const c = phase6dCopy[language];
   const usable = d?.status === "ready" || d?.status === "stale_data";
   const outlook = d?.digitFirst;
-  const candidate = d?.digitCandidate;
   const canonical = d?.lockedPrediction;
   const canonicalPicks = canonical?.picks ?? [];
   return <PublicPage><main className="mx-auto max-w-6xl px-4 py-8 md:px-5 md:py-12">
@@ -25,8 +23,7 @@ export default function PredictionCenter({data: d}: {data: Analysis | null}) {
 <nav className="prediction-section-nav" aria-label={c.twoDigit}><a href="#rankings">{c.rankings}</a>{canonicalPicks.length>0&&<a href="#why">{c.explainWhy}</a>}<a href="#evidence">{c.evidence}</a></nav>
 <section className="evidence-disclosure" id="evidence"><ShieldAlert size={22}/><div><b>{c.evidenceStatus}</b><p>{c.evidenceBody}</p></div><Link href="/backtest">{c.openBacktest}</Link></section>
 <section className="panel-premium mt-5" id="rankings"><div className="prediction-heading"><div><span className="section-eyebrow">{c.officialLocked}</span><h2>{t("top5")}</h2></div><span className="badge"><LockKeyhole size={13}/>{t("locked")}</span></div>{canonicalPicks.length?<div className="prediction-card-grid" id="why">{canonicalPicks.slice(0,5).map((x:any)=><PredictionCard c={c} key={x.number} x={x} maximum={canonicalPicks[0].score} t={t}/>)}</div>:<div className="empty mt-5">{t("noPicks")}</div>}<p className="prediction-lock-note">{t("predictionLockedText")}</p></section>
-{outlook && candidate ? <>
-<section className="panel-premium challenger-panel mt-5" data-challenger-label={CHALLENGER_LABEL} aria-labelledby="challenger-heading"><div className="prediction-heading"><div><span className="section-eyebrow">{c.challenger}</span><h2 id="challenger-heading">{t("candidateEngine")}</h2></div><span className="badge badge-gold"><ChartNoAxesCombined size={13}/>{t("experimental")}</span></div><p className="challenger-disclaimer">{c.challengerBody}</p><div className="prediction-card-grid">{outlook.ranking.slice(0,5).map((x:any)=><PredictionCard c={c} key={x.number} x={x} maximum={outlook.ranking[0].score} t={t}/>)}</div><div className="challenger-meta"><span><b>{t("candidateEngine")}</b>{candidate.version}</span><span><b>{t("frequencyWindows")}</b>{candidate.selectedConfig.windowSizes.join(" / ")}</span></div></section>
+{outlook ? <>
 <section className="mt-5 grid gap-5 md:grid-cols-2"><DigitPanel title={t("strongTens")} rows={outlook.tens.slice(0,3)} t={t}/><DigitPanel title={t("strongUnits")} rows={outlook.units.slice(0,3)} t={t}/></section>
 <section className="panel mt-5"><h2 className="text-2xl font-black">{t("longAbsentDigits")}</h2><p className="mt-2 text-sm text-[#79501d]">{t("longAbsentNote")}</p><div className="mt-5 grid gap-5 md:grid-cols-2"><GapList title={t("tensDigits")} rows={outlook.tens} t={t}/><GapList title={t("unitsDigits")} rows={outlook.units} t={t}/></div></section>
 </> : <p className="empty mt-5" role="status">{t("syncPending")}</p>}
