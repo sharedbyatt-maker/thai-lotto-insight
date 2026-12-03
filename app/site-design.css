@@ -404,11 +404,17 @@
 }
 
 #main-content .home-full-prizes > header {
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: .25rem .6rem;
-  margin: 0 0 .7rem;
+  display: grid;
+  gap: .3rem;
+  margin: 0 0 .85rem;
   padding: 0;
+}
+
+.home-draw-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .3rem .8rem;
 }
 
 #main-content .home-full-prizes > header h2 {
@@ -438,10 +444,10 @@
 #main-content .home-jackpot {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: .45rem;
+  align-items: center;
+  gap: .65rem;
   min-height: 0;
-  padding: .85rem;
+  padding: .75rem clamp(.7rem, 3vw, 1rem);
   border: 0;
   border-radius: .75rem;
   background: var(--site-prize) !important;
@@ -472,7 +478,8 @@
 #main-content .home-jackpot strong {
   color: var(--site-prize-ink) !important;
   font: inherit;
-  font-size: clamp(1.65rem, 7.1vw, 3.35rem);
+  margin: 0;
+  font-size: clamp(1.7rem, 7.8vw, 3rem);
   font-weight: 790;
   font-variant-numeric: tabular-nums;
   letter-spacing: .035em;
@@ -482,25 +489,20 @@
 
 #main-content .home-jackpot-amount {
   position: static;
-  align-self: start;
-  justify-self: end;
-  padding: 0;
-  border: 0;
-  background: none;
   color: var(--site-prize-label);
-  box-shadow: none;
   font-size: var(--site-label);
-  font-weight: 650;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 #main-content .home-prize-grid {
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
-  margin-top: .45rem;
+  margin-top: .3rem;
 }
 
 #main-content .home-prize-group {
-  padding: .45rem 0;
+  padding: .7rem 0;
   border: 0 !important;
   border-bottom: 1px solid var(--site-border) !important;
   border-radius: 0;
@@ -513,33 +515,61 @@
 }
 
 #main-content .home-prize-group header {
+  display: grid;
+  justify-content: start;
+  gap: .12rem;
   min-height: 0;
-  align-items: baseline;
-  margin-bottom: .15rem;
+  margin: 0;
 }
 
-#main-content .home-prize-group header small {
-  color: var(--site-muted) !important;
-  font-size: var(--site-label) !important;
-  font-weight: 650 !important;
+#main-content .home-prize-group h3 {
+  margin: 0;
+  color: var(--site-ink);
+  font-size: var(--site-body);
+  font-weight: 650;
 }
 
 #main-content .home-prize-group .home-prize-amount {
-  color: var(--site-muted) !important;
+  justify-content: start;
   padding: 0;
   border: 0;
   background: none !important;
+  color: var(--site-muted) !important;
   box-shadow: none;
   font-size: var(--site-label);
+  font-weight: 580;
+  font-variant-numeric: tabular-nums;
 }
 
-#main-content .home-prize-group .home-prize-numbers {
-  display: flex;
-  gap: .85rem;
-  flex-wrap: wrap;
+#main-content .home-main-prizes .home-prize-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(6.3rem, 42%);
+  align-items: center;
+  gap: .65rem;
+}
+
+#main-content .home-main-prizes .home-prize-numbers {
+  display: grid !important;
+  padding: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: .4rem;
+}
+
+#main-content .home-main-prizes .home-prize-numbers > b {
+  justify-content: end;
+}
+
+#main-content .home-main-prizes .home-prize-numbers > b:only-child {
+  grid-column: 2;
+}
+
+#main-content .home-main-prizes .home-prize-unavailable {
+  grid-column: 1 / -1;
+  text-align: end;
 }
 
 #main-content .home-prize-numbers > b {
+  min-width: 0;
   min-height: 0;
   padding: 0;
   border: 0 !important;
@@ -550,6 +580,31 @@
   font-size: 1.2rem;
   font-variant-numeric: tabular-nums;
   font-weight: 750;
+}
+
+#main-content .home-more-prizes {
+  margin-top: .7rem;
+}
+
+#main-content .home-more-prizes > summary {
+  align-content: center;
+  min-height: 2.75rem;
+  padding: .5rem .7rem;
+  border-radius: .55rem;
+  background: var(--site-subtle);
+}
+
+#main-content .home-more-prizes .home-prize-numbers {
+  display: grid !important;
+  padding: 0;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 4.55rem), 1fr));
+  gap: .3rem .4rem;
+  margin-top: .45rem;
+}
+
+#main-content .home-more-prizes .home-prize-numbers > b {
+  justify-content: start;
+  font-size: var(--site-body);
 }
 
 #main-content .home-more-prizes > summary,
@@ -681,15 +736,6 @@
   #main-content .saved-ticket-entry {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   }
-}
-
-#main-content .home-jackpot-amount {
-  background: none !important;
-  box-shadow: none !important;
-}
-
-#main-content .home-prize-group .home-prize-numbers {
-  justify-content: flex-start;
 }
 
 #main-content .prediction-pick-card:hover {
