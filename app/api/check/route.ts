@@ -19,7 +19,7 @@ export async function POST(request:Request){
     const date=typeof body.date==="string"&&body.date.trim()?body.date.trim():undefined;
     const draw=await getStoredFullDraw(date);
     const result=checkTicket(ticket,draw);
-    return Response.json({status:"ok",result,draw:{drawDate:draw.drawDate,completeness:draw.completeness,source:draw.source,sourceUrl:draw.sourceUrl,verifiedAt:draw.verifiedAt,servedFrom:"verified_database"}});
+    return Response.json({status:"ok",result,draw:{drawDate:draw.drawDate,completeness:draw.completeness,source:draw.source,sourceUrl:draw.sourceUrl,verifiedAt:draw.verifiedAt,servedFrom:result.isOfficial?"verified_database":"database"}},{headers:{"Cache-Control":"no-store"}});
   }catch(error){
     const message=error instanceof Error?error.message:"Ticket check failed";
     if(error instanceof VerifiedDrawUnavailableError){

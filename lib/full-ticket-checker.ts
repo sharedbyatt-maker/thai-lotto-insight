@@ -5,7 +5,7 @@ export type PrizeCategory="FIRST_PRIZE"|"NEAR_FIRST_PRIZE"|"FRONT_3"|"LAST_3"|"L
 export type Completeness="FULL_PRIZE_SET_VERIFIED"|"SUMMARY_VERIFIED";
 export type FullPrizeDraw={drawDate:string;firstPrize:string;nearFirst:string[];front3:string[];last3:string[];last2:string;secondPrize:string[];thirdPrize:string[];fourthPrize:string[];fifthPrize:string[];source:string;sourceUrl:string;sourceHash:string;verifiedAt:string;completeness:Completeness};
 export type TicketMatch={category:PrizeCategory;matchedNumber:string;verificationSource:string};
-export type TicketCheckResult={ticket:string;drawDate:string;isWinner:boolean|null;matchedPrizes:TicketMatch[];highestPrizeCategory:PrizeCategory|null;officialSource:string;verificationStatus:Completeness;sourceHash:string};
+export type TicketCheckResult={ticket:string;drawDate:string;isWinner:boolean|null;matchedPrizes:TicketMatch[];highestPrizeCategory:PrizeCategory|null;officialSource:string;verificationStatus:Completeness|"UNVERIFIED";isOfficial:boolean;sourceHash:string};
 
 const THAI_DIGITS="๐๑๒๓๔๕๖๗๘๙";
 const thaiDigits=(s:string)=>s.replace(/[๐-๙]/g,c=>String(THAI_DIGITS.indexOf(c)));
@@ -55,6 +55,10 @@ export function prizeCompleteness(draw: Omit<FullPrizeDraw, "completeness">): Co
 }
 
 const hierarchy:PrizeCategory[]=["FIRST_PRIZE","NEAR_FIRST_PRIZE","SECOND_PRIZE","THIRD_PRIZE","FOURTH_PRIZE","FIFTH_PRIZE","FRONT_3","LAST_3","LAST_2"];
+export function isOfficialDraw(draw: Pick<FullPrizeDraw, "source">) {
+  return draw.source === "Government Lottery Office (GLO)" || draw.source === "GLO";
+}
+
 export function checkTicket(ticketValue:unknown,draw:FullPrizeDraw):TicketCheckResult{
   const ticket=normalizeTicket(ticketValue),matches:TicketMatch[]=[];
   const add=(category:PrizeCategory,matchedNumber:string)=>matches.push({category,matchedNumber,verificationSource:draw.source});
@@ -69,9 +73,9 @@ export function checkTicket(ticketValue:unknown,draw:FullPrizeDraw):TicketCheckR
   if(ticket.slice(-2)===draw.last2)add("LAST_2",draw.last2);
   matches.sort((a,b)=>hierarchy.indexOf(a.category)-hierarchy.indexOf(b.category));
   const completeness = prizeCompleteness(draw);
-  const officialSource = draw.source === "Government Lottery Office (GLO)" || draw.source === "GLO";
-  const isWinner = matches.length > 0 ? true : officialSource && completeness === "FULL_PRIZE_SET_VERIFIED" ? false : null;
-  return{ticket,drawDate:draw.drawDate,isWinner,matchedPrizes:matches,highestPrizeCategory:matches[0]?.category??null,officialSource:draw.source,verificationStatus:completeness,sourceHash:draw.sourceHash};
+  const officialSource = isOfficialDraw(draw);
+  const isWinner = officialSource && matches.length > 0 ? true : officialSource && completeness === "FULL_PRIZE_SET_VERIFIED" ? false : null;
+  return{ticket,drawDate:draw.drawDate,isWinner,matchedPrizes:matches,highestPrizeCategory:matches[0]?.category??null,officialSource:draw.source,verificationStatus:officialSource?completeness:"UNVERIFIED",isOfficial:officialSource,sourceHash:draw.sourceHash};
 }
 
 async function post(url:string,body?:unknown){const response=await fetch(url,{method:"POST",headers:{"content-type":"application/json","accept":"application/json","user-agent":"ThaiLottoInsight/3.2 (+full-ticket-checker)"},body:body===undefined?undefined:JSON.stringify(body),cache:"no-store",signal:AbortSignal.timeout(15000)});const text=await response.text();if(!response.ok)throw new Error(`GLO HTTP ${response.status}`);try{return JSON.parse(text)}catch{throw new Error("GLO returned non-JSON data")}}
@@ -100,8 +104,13 @@ export function selectStoredDraw(snapshot: FullPrizeDraw | null, summary: FullPr
   if (!summary) return snapshot;
   if (snapshot.drawDate > summary.drawDate) return snapshot;
   if (snapshot.drawDate < summary.drawDate) return summary;
+  if (!isOfficialDraw(snapshot) && isOfficialDraw(summary)) return summary;
+  const sameNumbers = (a: string[], b: string[]) => {
+    const sorted = b.toSorted();
+    return a.length === sorted.length && a.toSorted().every((number, index) => number === sorted[index]);
+  };
   const matchesSummary = snapshot.firstPrize === summary.firstPrize && snapshot.last2 === summary.last2 &&
-    snapshot.front3.length === 2 && snapshot.last3.length === 2;
+    sameNumbers(snapshot.front3, summary.front3) && sameNumbers(snapshot.last3, summary.last3);
   return matchesSummary ? snapshot : summary;
 }
 

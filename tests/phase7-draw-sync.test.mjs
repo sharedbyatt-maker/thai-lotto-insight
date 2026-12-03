@@ -35,18 +35,18 @@ test("GLO holidays and exceptions share one draw calendar", () => {
   assert.equal(latestDueDrawDate(new Date("2027-12-30T14:00:00Z")), "2027-12-30");
 });
 
-test("scheduled sync uses three Bangkok checkpoints and catches up a missing prior draw", () => {
+test("scheduled sync polls on draw day and catches up a missing prior draw", () => {
   const source = read("lib/draw-day-sync.ts");
   assert.equal(isDrawSyncWindow(new Date("2026-12-01T08:00:00Z")), true); // 15:00 Bangkok
   assert.equal(isDrawSyncWindow(new Date("2026-12-01T10:00:00Z")), true); // 17:00 Bangkok
   assert.equal(isDrawSyncWindow(new Date("2026-12-01T13:00:00Z")), true); // 20:00 Bangkok
-  assert.equal(isDrawSyncWindow(new Date("2026-12-01T09:00:00Z")), false);
+  assert.equal(isDrawSyncWindow(new Date("2026-12-01T09:00:00Z")), true);
   assert.equal(isDrawSyncWindow(new Date("2026-12-01T08:05:00Z")), false);
   assert.equal(scheduledDrawDate(new Date("2026-12-01T09:00:00Z")), "2026-12-01");
   assert.equal(scheduledDrawDate(new Date("2026-12-02T09:00:00Z")), "2026-12-01");
   assert.match(source, /latest\.completeness === "FULL_PRIZE_SET_VERIFIED"/);
   assert.match(source, /latest\.entry_count === 173/);
-  assert.match(source, /draw\.drawDate !== targetDate/);
+  assert.match(source, /upstream\.draw\.drawDate === targetDate/);
   assert.match(source, /status:"waiting"/);
   assert.match(source, /fetchScheduledDraw\(targetDate, 2\)/);
   assert.match(source, /fetchSanookFullDraw\(targetDate\)/);
@@ -75,7 +75,15 @@ test("Sanook parser accepts only a complete 173-number draw for the requested da
   assert.equal(draw.completeness, "FULL_PRIZE_SET_VERIFIED");
   assert.equal(draw.secondPrize.length + draw.thirdPrize.length + draw.fourthPrize.length + draw.fifthPrize.length, 165);
   assert.equal(draw.source, "Sanook (preliminary)");
-  await assert.rejects(() => parseSanookFullDraw(html.replace("900001", "xxxxxx"), "2026-08-01", "https://news.sanook.com/lotto/check/01082569/"));
+  const partial = html.replace("900001", "xxxxxx");
+  const url = "https://news.sanook.com/lotto/check/01082569/";
+  await assert.rejects(() => parseSanookFullDraw(partial, "2026-08-01", url));
+  await assert.rejects(() => parseSanookFullDraw(partial, "2026-08-16", url, true), /date/);
+  const available = await parseSanookFullDraw(partial, "2026-08-01", url, true);
+  assert.equal(available.firstPrize, "");
+  assert.equal(available.last2, "09");
+  assert.equal(available.completeness, "SUMMARY_VERIFIED");
+  assert.equal((await parseSanookFullDraw(partial + "<!-- page analytics -->", "2026-08-01", url, true)).sourceHash, available.sourceHash);
 });
 
 test("public metadata names the cutoff and last verified storage time", () => {

@@ -716,7 +716,7 @@ footer { overflow-wrap: anywhere; }
 .home-instant-grid>.home-full-prizes{width:100%;max-width:none}
 .desktop-primary-nav{gap:.55rem}
 .desktop-primary-nav .nav-tab{white-space:nowrap}
-.mobile-app-dock{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.mobile-app-dock{grid-template-columns:repeat(5,minmax(0,1fr))!important}
 .mobile-app-dock>a{min-width:0}
 .mobile-app-dock>a span{white-space:nowrap}
 @media(max-width:520px){
@@ -942,3 +942,10 @@ footer { overflow-wrap: anywhere; }
 @media(prefers-reduced-motion:reduce){
  .home-prize-group:hover{transform:none}
 }
+
+.home-more-prizes{margin-top:.9rem}
+.home-more-prizes>summary{cursor:pointer;padding:.7rem 0;font-weight:800}
+.home-more-prizes .home-prize-grid{margin-top:.35rem}
+
+.dark .home-more-prizes>summary{color:#edf5ee}
+.dark .home-full-prizes footer>a{color:#9ce1b6}

@@ -13,4 +13,11 @@ test("freshness keeps draw cutoff, sync age, and source distinct",()=>{
   assert.equal(x.freshness.ageHours,24);
   assert.equal(x.freshness.isStale,false);
 });
-test("commercial guard: ads require provider configuration, not a data-license flag",()=>{assert.equal(commercial.COMMERCIAL_MONETIZATION_ENABLED,false);const off=commercial.commercialMonetizationGuard({COMMERCIAL_MONETIZATION_ENABLED:"true",ADS_PROVIDER_CONFIGURED:"false"});assert.equal(off.enabled,false);assert.match(off.warning,/provider/i);const on=commercial.commercialMonetizationGuard({COMMERCIAL_MONETIZATION_ENABLED:"true",ADS_PROVIDER_CONFIGURED:"true"});assert.equal(on.enabled,true)});
+test("commercial guard requires provider configuration and data approval",()=>{
+  assert.equal(commercial.COMMERCIAL_MONETIZATION_ENABLED,false);
+  const requested={COMMERCIAL_MONETIZATION_ENABLED:"true",ADS_PROVIDER_CONFIGURED:"true"};
+  assert.equal(commercial.commercialMonetizationGuard(requested).enabled,false);
+  const approved={...requested,COMMERCIAL_DATA_LICENSE_APPROVED:"true"};
+  assert.equal(commercial.commercialMonetizationGuard({...approved,ADS_PROVIDER_CONFIGURED:"false"}).enabled,false);
+  assert.equal(commercial.commercialMonetizationGuard(approved).enabled,true);
+});

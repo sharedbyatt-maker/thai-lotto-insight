@@ -15,7 +15,8 @@ const durable=["communityUsers","communitySubmissions","communitySubmissionRevis
 
 test("canonical public output is sourced from the immutable prediction run",()=>{
   assert.match(dashboard,/readLockedPrediction\(\)/);
-  assert.match(analysis,/where\(ne\(predictionRuns\.lockedAt,""\)\)/);
+  assert.match(analysis,/ne\(predictionRuns\.lockedAt,""\)/);
+  assert.match(analysis,/eq\(predictionRuns\.drawDate,drawDate\)/);
   assert.match(analysis,/eq\(predictions\.runId,run\.id\)/);
   assert.match(page,/canonicalPicks\.slice\(0,5\)/);
   assert.doesNotMatch(page,/LOCKED OUTPUT[\s\S]{0,300}outlook\.ranking\.slice\(0,5\)/);

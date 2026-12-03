@@ -27,26 +27,25 @@ async function fetchWithBackoff(attempts = 4) {
 }
 
 async function fetchScheduledDraw(targetDate: string, attempts = 2) {
-  let gloError: unknown;
+  // Store the fast feed as soon as it arrives. The official request runs
+  // concurrently and can replace it in the same checkpoint.
+  const official = fetchWithBackoff(attempts).then(
+    draw => ({draw}),
+    (error: unknown) => ({error}),
+  );
+  let preliminary: Awaited<ReturnType<typeof fetchSanookFullDraw>> | undefined;
   try {
-    const draw = await fetchWithBackoff(attempts);
-    if (draw.drawDate !== targetDate) {
-      throw new Error(`GLO has not published expected draw ${targetDate}; latest official draw is ${draw.drawDate}`);
-    }
-    return draw;
+    const draw = await fetchSanookFullDraw(targetDate);
+    await persistFullPrizeDraw(draw);
+    preliminary = draw;
   } catch (error) {
-    gloError = error;
+    console.info("[draw-day-sync] Sanook result unavailable.", error instanceof Error ? error.message : String(error));
   }
-
-  try {
-    // Sanook is a secondary, preliminary source. Its parser requires all 173
-    // numbers and rejects placeholders or partially updated pages.
-    return await fetchSanookFullDraw(targetDate);
-  } catch (sanookError) {
-    const gloMessage = gloError instanceof Error ? gloError.message : String(gloError);
-    const sanookMessage = sanookError instanceof Error ? sanookError.message : String(sanookError);
-    throw new Error(`GLO unavailable: ${gloMessage}; Sanook unavailable: ${sanookMessage}`);
-  }
+  const upstream = await official;
+  if ("draw" in upstream && upstream.draw.drawDate === targetDate) return upstream.draw;
+  if (preliminary) return null;
+  if ("error" in upstream) throw upstream.error;
+  throw new Error(`GLO has not published expected draw ${targetDate}; latest official draw is ${upstream.draw.drawDate}`);
 }
 
 async function recordScheduledSuccess(now:Date,startedAt:number,forceRecord=false){
@@ -104,6 +103,7 @@ export async function runDrawDaySync(now = new Date(), force = false) {
   const startedAt = Date.now();
   try {
     const draw = targetDate ? await fetchScheduledDraw(targetDate, 2) : await fetchWithBackoff(force ? 4 : 2);
+    if (!draw) return {status:"waiting",drawDate:targetDate,reason:"official_result_not_ready"};
     if (draw.drawDate > date) throw new Error("GLO returned a future draw date");
     if (targetDate && draw.drawDate !== targetDate) {
       throw new Error(`GLO has not published expected draw ${targetDate}; latest official draw is ${draw.drawDate}`);

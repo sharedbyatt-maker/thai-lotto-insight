@@ -1,9 +1,10 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {Alert,AppState,Platform,Share} from 'react-native';
+import {Alert,AppState,Linking,Platform,Share} from 'react-native';
 import * as Notifications from 'expo-notifications';
 import {ActivityIndicator,FlatList,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
-import {checkTicket,checkSavedTickets,loadResults,registerPushDevice,type Draw,type Results,type TicketResult} from './api';
+import {analysisUrl,checkTicket,checkSavedTickets,loadResults,registerPushDevice,type Draw,type Results,type TicketResult} from './api';
+import {AndroidAds} from './ads';
 import {addSavedTicket,deleteSavedTicket,loadSavedTickets,restoreSavedTickets,updateSavedTickets,type SavedTicket} from './ticket-storage';
 
 type Tab='latest'|'history'|'check'|'tickets';
@@ -22,9 +23,14 @@ function Main(){
  async function fetchResults(){try{setData(await loadResults());setLoadError('')}catch{setLoadError('ရလဒ် ရယူလို့မရသေးပါ။ ပြန်စမ်းကြည့်ပါ။')}finally{setLoading(false)}}
  function openNotificationDestination(value:unknown){
   const path=typeof value==='string'?value.split('?')[0].split('#')[0]:'/';
-  if(path.includes('/check'))setTab('check');
-  else if(path.includes('/tickets'))setTab('tickets');
-  else if(path.includes('/history'))setTab('history');
+  if(path==='/2-digit'){
+   const url=analysisUrl();
+   if(url)void Linking.openURL(url).catch(()=>setPushMessage('၂ လုံး သုံးသပ်ချက် ဖွင့်မရသေးပါ။'));
+   return;
+  }
+  if(path==='/check')setTab('check');
+  else if(path==='/my-tickets'||path==='/tickets')setTab('tickets');
+  else if(path==='/results'||path==='/history')setTab('history');
   else setTab('latest');
  }
  async function registerAndroidToken(token:string){
@@ -69,7 +75,12 @@ function Main(){
  async function backupTickets(){try{const payload={format:'thai-lotto-tickets',version:1,exportedAt:new Date().toISOString(),tickets:await loadSavedTickets()};await Share.share({title:'ThaiLotto Insight ticket backup',message:JSON.stringify(payload,null,2)})}catch{setStorageError('Backup မထုတ်နိုင်သေးပါ။')}}
  async function restoreTickets(){try{const parsed=JSON.parse(backupText);setSaved(await restoreSavedTickets(parsed));setBackupText('');setStorageError('Backup ပြန်ထည့်ပြီးပါပြီ။')}catch(e){setStorageError(e instanceof Error?e.message:'Backup ပြန်ထည့်မရသေးပါ။')}}
  async function submit(){setMatch(undefined);if(!/^\d{6}$/.test(ticket)||(date&&!/^\d{4}-\d{2}-\d{2}$/.test(date))){setCheckError('ထီနံပါတ် ၆ လုံးနဲ့ ရက်စွဲကို YYYY-MM-DD ပုံစံ ထည့်ပါ။');return}setCheckError('');setChecking(true);try{setMatch(await checkTicket(ticket,date))}catch(e){setCheckError(e instanceof Error?e.message:'ထီလက်မှတ် စစ်လို့မရသေးပါ။')}finally{setChecking(false)}}
- const latest=data?.results[0];
+ const live=data?.liveDraw;
+ const latest=live?{
+  drawDate:live.drawDate, firstPrize:live.firstPrize,
+  front31:live.front3[0]??'', front32:live.front3[1]??'',
+  last31:live.last3[0]??'', last32:live.last3[1]??'', last2:live.last2,
+ }:data?.results[0];
  return <SafeAreaView style={s.screen}><View style={s.header}><Text style={s.title}>ThaiLotto Insight</Text><Text style={s.muted}>ထိုင်းအစိုးရထီ ရလဒ်မှတ်တမ်း</Text>{Platform.OS==='android'&&<View style={s.pushCard}><View style={{flex:1}}><Text style={s.label}>ထီရလဒ် အသိပေးချက်</Text><Text style={s.muted}>{pushMessage||(pushEnabled?'အသိပေးချက် ဖွင့်ထားပါပြီ။':'ထီရလဒ်အသစ်နဲ့ အရေးကြီးသတင်းတွေကို ဖုန်းမှာ လက်ခံရယူပါ။')}</Text></View><Pressable accessibilityRole="button" disabled={pushBusy} onPress={()=>void enablePushNotifications()} style={[s.pushButton,pushBusy&&s.disabled]}><Text style={s.actionText}>{pushBusy?'ဖွင့်နေသည်…':pushEnabled?'ပြန်စစ်မယ်':'Noti ဖွင့်မယ်'}</Text></Pressable></View>}</View>
  <View style={s.tabs}>{tabs.map(x=><Pressable key={x.id} accessibilityRole="tab" accessibilityState={{selected:tab===x.id}} style={[s.tab,tab===x.id&&s.selected]} onPress={()=>{setTab(x.id);if(x.id==='tickets')void refreshSaved()}}><Text style={tab===x.id?s.actionText:s.label}>{x.label}</Text></Pressable>)}</View>
  {tab==='check'?<FlatList data={[]} renderItem={()=>null} keyboardShouldPersistTaps="handled" contentContainerStyle={s.content} ListHeaderComponent={<View style={s.card}>
@@ -77,10 +88,11 @@ function Main(){
  <Text style={s.label}>ထီထွက်ရက် · မထည့်ရင် နောက်ဆုံးအကြိမ်</Text><TextInput accessibilityLabel="ထီထွက်ရက်" value={date} onChangeText={v=>{setDate(digit(v));setMatch(undefined)}} maxLength={10} placeholder="YYYY-MM-DD" style={s.input}/>
  <Action label="ဒီဖုန်းထဲမှာ သိမ်းမယ်" onPress={()=>void save()}/><Action label={checking?'စစ်နေပါတယ်…':'ထီတိုက်မယ်'} onPress={()=>void submit()} disabled={checking}/>
  {!!checkError&&<Text accessibilityRole="alert" style={s.warning}>{checkError}</Text>}
- {match&&<View accessibilityLiveRegion="polite" style={s.match}><Text style={s.amount}>{match.isWinner===null?'ဆုစာရင်းမပြည့်သေးလို့ မဆုံးဖြတ်နိုင်သေးပါ။':match.isWinner?'ဆုကိုက်ညီပါတယ်':'ဆုမကိုက်ညီပါ'}</Text><Text style={s.muted}>{match.drawDate}</Text>{match.matchedPrizes.map(p=><Text key={p.category+p.matchedNumber} style={s.label}>{p.category.replaceAll('_',' ')} · {p.matchedNumber}</Text>)}</View>}
+ {match&&<View accessibilityLiveRegion="polite" style={s.match}><Text style={s.amount}>{match.isWinner===null?(match.matchedPrizes.length?'နံပါတ်ကိုက်ညီမှုတွေ့ရှိပါသည်။':'ဆုစာရင်းမပြည့်သေးလို့ မဆုံးဖြတ်နိုင်သေးပါ။'):match.isWinner?'ဆုကိုက်ညီပါတယ်':'ဆုမကိုက်ညီပါ'}</Text><Text style={s.muted}>{match.drawDate}</Text>{match.matchedPrizes.map(p=><Text key={p.category+p.matchedNumber} style={s.label}>{p.category.replaceAll('_',' ')} · {p.matchedNumber}</Text>)}</View>}
  </View>}/>:
  tab==='tickets'?<FlatList data={saved} keyExtractor={x=>x.id} contentContainerStyle={s.content} ListHeaderComponent={<>{!!storageError&&<Text style={s.warning}>{storageError}</Text>}<Text style={s.muted}>ဒီဖုန်းထဲမှာသာ သိမ်းထားပါတယ်။ ထီတိုက်ချိန်မှာသာ Server ဆီ ယာယီပို့ပါတယ်။ Server မှာ သိမ်းမထားပါ။ {checkingSaved?'လက်မှတ်တွေကို စစ်ဆေးနေပါတယ်…':'စာမျက်နှာဖွင့်ချိန်မှာ အလိုအလျောက်စစ်ပါတယ်။'}</Text><Action label={checkingSaved?'စစ်ဆေးနေပါတယ်…':'လက်မှတ်တွေ ပြန်စစ်မယ်'} onPress={()=>void checkSaved()} disabled={checkingSaved}/><Action label="Backup ထုတ်မယ်" onPress={()=>void backupTickets()}/><Text style={s.label}>Backup JSON ပြန်ထည့်ရန်</Text><TextInput accessibilityLabel="Backup JSON" multiline value={backupText} onChangeText={setBackupText} placeholder="Backup JSON ကို ဒီနေရာမှာ paste လုပ်ပါ" style={[s.input,{minHeight:110,textAlignVertical:'top',fontSize:12}]}/><Action label="Backup ပြန်ထည့်မယ်" onPress={()=>void restoreTickets()} disabled={!backupText.trim()}/></>} ListEmptyComponent={<View style={s.card}><Text style={s.label}>လက်မှတ် မသိမ်းရသေးပါ</Text><Text style={s.muted}>ထီတိုက်မယ့် စာမျက်နှာမှာ နံပါတ်ထည့်ပြီး သိမ်းနိုင်ပါတယ်။</Text></View>} renderItem={({item})=><View style={s.row}><View><Text selectable style={s.amount}>{item.ticketNumber}</Text><Text style={s.muted}>{item.drawDate||'နောက်ဆုံးအတည်ပြုထီဖွင့်ရက်'} · {item.result?.status==='winner'?'ဆုကိုက်':item.result?.status==='no_win'?'ဆုမကိုက်':item.result?.status==='incomplete'?'စစ်ဆဲ':'ရလဒ်စောင့်နေ'}</Text></View><Pressable accessibilityRole="button" onPress={()=>void remove(item.id)}><Text style={s.warning}>ဖျက်မယ်</Text></Pressable></View>}/>:
  <FlatList data={tab==='history'?data?.results??[]:[]} keyExtractor={x=>x.drawDate} contentContainerStyle={s.content} refreshing={loading} onRefresh={()=>{setLoading(true);void fetchResults()}} ListHeaderComponent={<>{loading&&!data&&<ActivityIndicator color="#176b4b"/>}{!!loadError&&<View style={s.card}><Text style={s.warning}>{loadError}</Text><Action label="ပြန်စမ်းမယ်" onPress={()=>{setLoading(true);void fetchResults()}}/></View>}{data?.status==='stale_data'&&<Text style={s.warning}>ရလဒ်အသစ် မဝင်သေးပါ။ နောက်ဆုံးအတည်ပြုထားတဲ့ ရလဒ်ကို ပြထားပါတယ်။</Text>}{data?.status==='sync_pending'&&<Text style={s.muted}>အတည်ပြုထားတဲ့ ထီရလဒ် မရှိသေးပါ။</Text>}{tab==='latest'&&latest&&<PrizeCard draw={latest}/>}</>} renderItem={({item})=><View><Pressable accessibilityRole="button" onPress={()=>setSelected(selected?.drawDate===item.drawDate?undefined:item.drawDate?item:undefined)} style={s.row}><View><Text style={s.label}>{item.drawDate}</Text><Text style={s.muted}>{item.firstPrize}</Text></View><Text style={s.amount}>{item.last2}</Text></Pressable>{selected?.drawDate===item.drawDate&&<PrizeCard draw={item}/>}</View>}/>}
+ <AndroidAds visible={tab==='latest'}/>
  </SafeAreaView>
 }
 export default function App(){return <SafeAreaProvider><Main/></SafeAreaProvider>}

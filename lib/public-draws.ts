@@ -3,7 +3,7 @@ import {getDb} from "../db";
 import {lotteryDraws, predictionRuns, predictions, syncRuns} from "../db/schema";
 import {MIN_HISTORY} from "./analytics";
 import {publicDataMetadata} from "./freshness";
-import {getLatestPersistedFullDrawAmong} from "./full-prize-store";
+import {getStoredFullDraw, isOfficialDraw, VerifiedDrawUnavailableError} from "./full-ticket-checker";
 
 const summary = {
   drawDate: lotteryDraws.drawDate,
@@ -27,12 +27,23 @@ function drawStatus(cutoff: string | null, stale: boolean) {
   return !cutoff ? "sync_pending" : stale ? "stale_data" : "ready";
 }
 
+export async function readCurrentDraw() {
+  try {
+    return await getStoredFullDraw();
+  } catch (error) {
+    if (error instanceof VerifiedDrawUnavailableError) return null;
+    throw error;
+  }
+}
+
 export async function readPublicResults() {
   const results = await getDb().select(summary).from(lotteryDraws)
     .where(eq(lotteryDraws.validationStatus, "valid")).orderBy(desc(lotteryDraws.drawDate));
   const dataCutoff = results[0]?.drawDate ?? null;
   const dataMeta = publicDataMetadata({dataCutoff, lastSuccessfulSync: await lastSuccessfulSync()});
-  return {status: drawStatus(dataCutoff, dataMeta.freshness.isStale), count: results.length, dataMeta, results};
+  const current = await readCurrentDraw();
+  const liveDraw = current && !isOfficialDraw(current) ? current : null;
+  return {status: drawStatus(dataCutoff, dataMeta.freshness.isStale), count: results.length, dataMeta, results, liveDraw};
 }
 
 export async function readPublicHome() {
@@ -44,7 +55,7 @@ export async function readPublicHome() {
     lastSuccessfulSync(),
   ]);
   const latest = recentDraws[0] ?? null;
-  const latestFullDraw = await getLatestPersistedFullDrawAmong(recentDraws.map(draw => draw.drawDate));
+  const latestFullDraw = await readCurrentDraw();
   const dataCutoff = latest?.drawDate ?? null;
   const dataMeta = publicDataMetadata({dataCutoff, lastSuccessfulSync: lastSync});
   const [run] = drawCount >= MIN_HISTORY

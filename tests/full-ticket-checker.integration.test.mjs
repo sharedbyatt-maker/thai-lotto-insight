@@ -37,3 +37,22 @@ test("stored checker prefers a matching full archive and safely falls back to ve
     assert.equal(m.checkTicket("888888",m.selectStoredDraw(null,summary)).isWinner,null);
   } finally {await loader.close()}
 });
+
+
+test("secondary matches cannot finalize a ticket or supersede the same-date official summary", async()=>{
+  const loader=await createLoader();
+  try {
+    const checker=await loader.load("/lib/full-ticket-checker.ts");
+    const official=await checker.normalizeFullGloResponse(fixture(),"https://www.glo.or.th/test");
+    const sanook={...official,source:"Sanook (preliminary)"};
+    const possible=checker.checkTicket("417212",sanook);
+    assert.equal(possible.isOfficial,false);
+    assert.equal(possible.isWinner,null);
+    assert.equal(possible.matchedPrizes[0].category,"FIRST_PRIZE");
+    assert.equal(checker.checkTicket("888888",sanook).isWinner,null);
+    assert.equal(checker.selectStoredDraw(sanook,official),official);
+    const next={...sanook,drawDate:"2026-09-16"};
+    assert.equal(checker.selectStoredDraw(next,official),next);
+    assert.equal(checker.checkTicket("417212",official).isWinner,true);
+  } finally {await loader.close()}
+});

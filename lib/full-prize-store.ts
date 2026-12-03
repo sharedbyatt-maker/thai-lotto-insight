@@ -1,5 +1,5 @@
 import{env}from"cloudflare:workers";
-import {prizeCompleteness,type FullPrizeDraw,type PrizeCategory} from "./full-ticket-checker";
+import {isOfficialDraw,prizeCompleteness,type FullPrizeDraw,type PrizeCategory} from "./full-ticket-checker";
 import {GLO_LATEST_API,GLO_RESOURCE_ID} from "./providers";
 import {logD1WriteAudit} from "./d1-write-audit";
 
@@ -9,12 +9,13 @@ type PrizeEntryRow={category:string;winning_number:string;position_index:number}
 type DrawDateRow={draw_date:string};
 type BackfillRow={draw_date:string;status:string;attempts:number;last_error:string|null;completeness:string|null};
 function resultRows<T>(value:unknown):T[]{if(!value||typeof value!=="object"||!("results" in value))return[];const results=(value as{results?:unknown}).results;return Array.isArray(results)?results as T[]:[]}
-function entriesFromDraw(draw:FullPrizeDraw):Entry[]{const sources:Record<PrizeCategory,string[]>={FIRST_PRIZE:[draw.firstPrize],NEAR_FIRST_PRIZE:draw.nearFirst,FRONT_3:draw.front3,LAST_3:draw.last3,LAST_2:[draw.last2],SECOND_PRIZE:draw.secondPrize,THIRD_PRIZE:draw.thirdPrize,FOURTH_PRIZE:draw.fourthPrize,FIFTH_PRIZE:draw.fifthPrize};return Object.entries(sources).flatMap(([category,numbers])=>numbers.map((number,position)=>({category:category as PrizeCategory,number,position})))}
+function entriesFromDraw(draw:FullPrizeDraw):Entry[]{const sources:Record<PrizeCategory,string[]>={FIRST_PRIZE:[draw.firstPrize],NEAR_FIRST_PRIZE:draw.nearFirst,FRONT_3:draw.front3,LAST_3:draw.last3,LAST_2:[draw.last2],SECOND_PRIZE:draw.secondPrize,THIRD_PRIZE:draw.thirdPrize,FOURTH_PRIZE:draw.fourthPrize,FIFTH_PRIZE:draw.fifthPrize};return Object.entries(sources).flatMap(([category,numbers])=>numbers.flatMap((number,position)=>number?[{category:category as PrizeCategory,number,position}]:[]))}
 
 export async function persistFullPrizeDraw(draw: FullPrizeDraw, database = db()) {
   const now = new Date().toISOString();
   const completeness = prizeCompleteness(draw);
-  const hasSummary = (draw.source === "Government Lottery Office (GLO)" || draw.source === "GLO") && draw.front3.length === 2 && draw.last3.length === 2;
+  const official = isOfficialDraw(draw);
+  const hasSummary = official && draw.front3.length === 2 && draw.last3.length === 2;
   const entries = JSON.stringify(entriesFromDraw(draw));
   const statements = [
     database.prepare(`
@@ -23,20 +24,30 @@ export async function persistFullPrizeDraw(draw: FullPrizeDraw, database = db())
       WHERE (? = 'FULL_PRIZE_SET_VERIFIED' OR NOT EXISTS (
         SELECT 1 FROM v3_full_prize_draws d
         WHERE d.draw_date=? AND d.is_active=1 AND d.source_hash<>?
+          AND d.source_name IN ('Government Lottery Office (GLO)', 'GLO')
           AND d.completeness='FULL_PRIZE_SET_VERIFIED' AND 173 = (
             SELECT COUNT(*) FROM v3_full_prize_entries e
             WHERE e.draw_date=d.draw_date AND e.source_hash=d.source_hash
           )
-      )) AND (? OR NOT EXISTS (
-        SELECT 1 FROM v3_lottery_draws WHERE draw_date=?
-          AND (first_prize<>? OR last_2<>?)
+      )) AND (? OR (
+        NOT EXISTS (
+          SELECT 1 FROM v3_lottery_draws WHERE draw_date=? AND validation_status='valid'
+        ) AND NOT EXISTS (
+          SELECT 1 FROM v3_full_prize_draws d
+          WHERE d.draw_date=? AND d.is_active=1 AND (
+            d.source_name IN ('Government Lottery Office (GLO)', 'GLO') OR
+            (SELECT COUNT(*) FROM v3_full_prize_entries e
+              WHERE e.draw_date=d.draw_date AND e.source_hash=d.source_hash)
+              > (SELECT COUNT(*) FROM json_each(?))
+          )
+        )
       ))
       ON CONFLICT(draw_date,source_hash) DO UPDATE SET completeness=excluded.completeness,
         source_name=excluded.source_name,source_url=excluded.source_url,verified_at=excluded.verified_at,
         fetched_at=excluded.fetched_at,is_active=1,first_prize=excluded.first_prize,last_2=excluded.last_2
       WHERE is_active<>1 OR completeness<>excluded.completeness
     `).bind(draw.drawDate,draw.sourceHash,completeness,draw.source,draw.sourceUrl,draw.verifiedAt,
-      now,draw.firstPrize,draw.last2,completeness,draw.drawDate,draw.sourceHash,Number(hasSummary),draw.drawDate,draw.firstPrize,draw.last2),
+      now,draw.firstPrize,draw.last2,completeness,draw.drawDate,draw.sourceHash,Number(official),draw.drawDate,draw.drawDate,entries),
     database.prepare(`
       INSERT INTO v3_full_prize_entries(draw_date,source_hash,category,winning_number,position_index,created_at)
       SELECT ?,?,json_extract(value,'$.category'),json_extract(value,'$.number'),json_extract(value,'$.position'),?
@@ -107,6 +118,7 @@ export async function seedFullPrizeBackfill(): Promise<number> {
     AND NOT EXISTS (
       SELECT 1 FROM v3_full_prize_draws f WHERE f.draw_date=d.draw_date
         AND f.is_active=1 AND f.completeness='FULL_PRIZE_SET_VERIFIED'
+        AND f.source_name IN ('Government Lottery Office (GLO)', 'GLO')
     )
   `).run<{meta?:{changes?:number;rows_written?:number}}>();
   const inserted = result.meta?.changes ?? 0;

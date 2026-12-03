@@ -24,7 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --max-time 30 "$ORIGIN/api/prediction-center?section=status" -o "$RUNNER_TEMP/analysis-status.json"
-          if jq -e '.drawCount >= 100 and .analysisPrepared == false' "$RUNNER_TEMP/analysis-status.json" >/dev/null; then
+          if jq -e '.drawCount >= 100 and (.analysisPrepared == false or .predictionPublishPending == true)' "$RUNNER_TEMP/analysis-status.json" >/dev/null; then
             echo "pending=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/setup-node@v4
