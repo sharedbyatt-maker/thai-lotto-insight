@@ -273,14 +273,15 @@
   margin-bottom: clamp(.8rem, 2vw, 1.25rem);
 }
 
-.home-instant-head .home-title-row {
+.home-instant-head .home-heading-meta {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: .35rem .75rem;
+  margin-bottom: .2rem;
 }
 
-.home-instant-head .home-title-row h1 {
+.home-instant .home-instant-head h1 {
   margin: 0;
   line-height: 1.3;
 }
@@ -290,7 +291,7 @@
   line-height: 1.65;
 }
 
-.home-title-row .home-verified-pill {
+.home-heading-meta .home-verified-pill {
   padding: .25rem .55rem;
 }
 
@@ -299,10 +300,45 @@
   letter-spacing: normal;
 }
 
-@media (max-width: 440px) {
+.public-header-preferences {
+  display: contents;
+}
+
+.home-settings-toggle {
+  display: none;
+}
+
+@media (max-width: 480px) {
   .home-results-app .public-header .public-header-row {
-    gap: .35rem;
-    padding-block: .4rem .45rem;
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .65rem;
+    min-height: 3.6rem;
+    padding-block: .35rem;
+  }
+
+  .home-results-app .public-header-brand {
+    justify-self: start;
+    gap: .55rem;
+  }
+
+  .home-results-app .public-header-preferences {
+    display: block;
+  }
+
+  .home-results-app .home-settings-toggle {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid #4c6d5d80;
+    border-radius: .65rem;
+    color: inherit;
+  }
+
+  .home-results-app .home-settings-toggle[aria-expanded="true"] {
+    background: #50846626;
   }
 
   .home-results-app .public-header-brand > span:first-child {
@@ -311,10 +347,27 @@
     border-radius: .7rem;
   }
 
-  .home-results-app .public-header .header-controls {
-    display: grid;
+  .home-results-app .public-header-preferences .header-controls {
+    display: none;
+    position: absolute;
+    z-index: 1;
+    inset: calc(100% + .35rem) 0 auto;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
+    gap: .4rem;
+    padding: .4rem;
+    border: 1px solid #ceddd3;
+    border-radius: .85rem;
+    background: #f7faf8;
+    box-shadow: 0 10px 28px #0a201f33;
+  }
+
+  .dark .home-results-app .public-header-preferences .header-controls {
+    border-color: #345745;
+    background: #12251c;
+  }
+
+  .home-results-app .home-settings-toggle[aria-expanded="true"] + .header-controls {
+    display: grid;
   }
 
   .home-results-app .header-controls :is(.theme-control, .language-control) {
@@ -331,7 +384,7 @@
     padding-top: .85rem;
   }
 
-  .home-instant-head .home-title-row h1 {
+  .home-instant .home-instant-head h1 {
     font-size: clamp(1.5rem, 7vw, 2rem);
   }
 }

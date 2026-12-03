@@ -29,11 +29,11 @@ export default function Home({data,initialDate,initialTicket}:{data:Data;initial
   <PublicHeader/>
   <section className="home-instant" aria-labelledby="instant-results-title">
    <header className="home-instant-head">
-    <span className="section-eyebrow">{t.eyebrow}</span>
-    <div className="home-title-row">
-     <h1 id="instant-results-title">{t.title}</h1>
+    <div className="home-heading-meta">
+     <span className="section-eyebrow">{t.eyebrow}</span>
      {official&&<span className="home-verified-pill"><ShieldCheck size={15} aria-hidden="true"/>{t.verified}</span>}
     </div>
+    <h1 id="instant-results-title">{t.title}</h1>
     <p>{t.intro}</p>
    </header>
    <div className="home-ticket-first" id="ticket-checker"><QuickTicketCheck key={`${initialDate}:${initialTicket}`} initialDate={initialDate} initialTicket={initialTicket} latestDate={full?.drawDate??data.latest?.drawDate??""} t={t}/></div>
