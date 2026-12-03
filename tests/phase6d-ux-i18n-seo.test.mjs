@@ -7,7 +7,7 @@ test("the Home checker retains localized feedback, scanning and legacy links",()
  assert.match(source,/pc\.networkError/);
  assert.match(source,/role="status"/);
  assert.match(source,/HomeTicketScanner/);
- assert.match(read("app/check/page.tsx"),/permanentRedirect\(ticketCheckerHref/);
+ assert.match(read("app/check/route.ts"),/new URL\(request.url\).searchParams[\s\S]*status: 308/);
  assert.equal(ticketCheckerHref(),"/#ticket-checker");
  assert.equal(ticketCheckerHref("2026-11-16","001345"),"/?date=2026-11-16&ticket=001345#ticket-checker");
  assert.equal(ticketCheckerHref("//elsewhere","invalid"),"/#ticket-checker");
