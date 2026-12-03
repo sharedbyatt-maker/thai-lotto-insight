@@ -3,7 +3,7 @@ const migration=readFileSync(new URL("../drizzle/0007_full_prize_persistence.sql
 const store=readFileSync(new URL("../lib/full-prize-store.ts",import.meta.url),"utf8");
 const checker=readFileSync(new URL("../lib/full-ticket-checker.ts",import.meta.url),"utf8");
 const route=readFileSync(new URL("../app/api/admin/full-prize-backfill/route.ts",import.meta.url),"utf8");
-const checkerPage=readFileSync(new URL("../app/check/page.tsx",import.meta.url),"utf8");
+const checkerPage=readFileSync(new URL("../components/home-page.tsx",import.meta.url),"utf8");
 const prizePanel=readFileSync(new URL("../components/full-prize-panel.tsx",import.meta.url),"utf8");
 const styles=readFileSync(new URL("../app/globals.css",import.meta.url),"utf8");
 
@@ -15,7 +15,7 @@ test("public checker is database-only with no official network fallback",()=>{co
 
 test("backfill control is admin protected and bounded",()=>{assert.match(route,/requireAdminApi/);assert.match(route,/runFullPrizeBackfill/);const worker=readFileSync(new URL("../lib/full-prize-backfill.ts",import.meta.url),"utf8");assert.match(worker,/Math\.min\(10/);assert.match(worker,/fetchOfficialFullDraw/);assert.match(worker,/persistFullPrizeDraw/);assert.match(worker,/markBackfillAttempt/)});
 
-test("ticket form preserves Thai digits and rejects rather than truncates overlength input",()=>{assert.match(checkerPage,/\[๐-๙\]/);assert.doesNotMatch(checkerPage,/slice\(0,6\)/);assert.match(checkerPage,/normalized\.length!==6/)});
+test("ticket form preserves Thai digits and rejects rather than truncates overlength input",()=>{assert.match(checkerPage,/\[๐-๙\]/);assert.doesNotMatch(checkerPage,/slice\(0,6\)/);assert.match(checkerPage,/normalized\.length!==6/);assert.match(checkerPage,/id="ticket-checker"/);assert.match(checkerPage,/date:date\|\|latestDate\|\|undefined/)});
 
 test("full prize results render every prize tier as visible responsive number grids",()=>{for(const tier of["secondPrize","thirdPrize","fourthPrize","fifthPrize"])assert.match(prizePanel,new RegExp(`draw\\.${tier}`));assert.doesNotMatch(prizePanel,/<details|<summary/);assert.match(prizePanel,/FULL PRIZE DATA VERIFIED/);assert.match(prizePanel,/SUMMARY VERIFIED/);assert.match(prizePanel,/Check Your 6-Digit Ticket/);assert.match(styles,/\.result-number-grid-five/);assert.match(styles,/\.result-number-grid-six/);assert.match(styles,/@media\(max-width:420px\)[\s\S]*grid-template-columns:repeat\(2/)});
 

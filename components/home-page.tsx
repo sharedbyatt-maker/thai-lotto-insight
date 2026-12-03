@@ -1,13 +1,16 @@
 "use client";
+import {ticketCheckerHref} from "../lib/ticket-check-link";
 
 import Link from "next/link";
-import {FormEvent,useState} from "react";
+import {FormEvent,useCallback,useState} from "react";
 import {ArrowRight,ShieldCheck,TicketCheck} from "lucide-react";
 import {beginWinnerSound} from "../lib/winner-sound";
 import {PublicHeader,PublicFooter} from "./public-shell";
 import {AdSlot} from "./ad-slot";
 import {prizeAmount} from "../lib/prize-amount";
 import type {PrizeCategory} from "../lib/full-ticket-checker";
+import {HomeTicketScanner} from "./home-ticket-scanner";
+import {phase6dCopy as sharedCopy} from "../lib/phase6d-copy";
 import {useLanguage} from "./language-provider";
 import type {readPublicHome} from "../lib/public-draws";
 
@@ -20,7 +23,7 @@ const phase6dCopy={
   th:{morePrizes:"รางวัลอื่น ๆ",found:"พบหมายเลขตรงกัน",eyebrow:"สลากกินแบ่งรัฐบาล",title:"ผลสลากกินแบ่ง",intro:"ดูเลขรางวัลล่าสุดที่มีและตรวจสลากได้ทันที",verified:"แหล่งข้อมูลที่ยืนยันแล้ว",full:"ผลรางวัลทั้งหมด",fullVerified:"ยืนยันครบถ้วน",partial:"ข้อมูลบางส่วน",first:"รางวัลที่ 1",near:"เลขข้างเคียงรางวัลที่ 1",second:"รางวัลที่ 2",third:"รางวัลที่ 3",fourth:"รางวัลที่ 4",fifth:"รางวัลที่ 5",front:"เลขหน้า 3 ตัว",last3:"เลขท้าย 3 ตัว",last2:"เลขท้าย 2 ตัว",unavailable:"ยังไม่มีผล",details:"รายละเอียดผลรางวัล",missing:"ยังไม่มีข้อมูลรางวัลครบชุด",missingInfo:"เราจะไม่คาดเดาเลขที่ขาดหาย กรุณาดูคลังผลรางวัลที่ตรวจสอบแล้ว",archive:"เปิดคลังผลรางวัล",checker:"ตรวจสลากทันที",checkTitle:"ตรวจสลากของคุณ",checkIntro:"กรอกเลข 6 หลัก ระบบจะตรวจทุกประเภทรางวัลที่มีพร้อมกัน",ticket:"หมายเลขสลาก",digits:"หลัก · เก็บเลขศูนย์ด้านหน้าไว้",check:"ตรวจสลาก",checking:"กำลังตรวจ…",scan:"สแกน QR / บาร์โค้ด / รูปสลาก",win:"ถูกรางวัล",lose:"ไม่ถูกรางวัล",incomplete:"ข้อมูลรางวัลไม่ครบ",fullData:"ยืนยันข้อมูลรางวัลครบชุดแล้ว",summary:"มีเฉพาะข้อมูลสรุป",recent:"ผลสลากล่าสุด",previous:"ผลรางวัลที่ตรวจสอบก่อนหน้า",all:"ประวัติผลรางวัลทั้งหมด",view:"ดู",checkLink:"ตรวจสลาก",invalid:"กรุณากรอกตัวเลขให้ครบ 6 หลัก",failed:"ไม่สามารถตรวจได้ในขณะนี้ กรุณาลองอีกครั้ง",unknown:"ไม่สามารถตรวจสลากนี้ได้"}
 };
 
-export default function Home({data}:{data:Data}){
+export default function Home({data,initialDate,initialTicket}:{data:Data;initialDate:string;initialTicket:string}){
  const {language}=useLanguage();const t=phase6dCopy[language];
  const draws=data.status==="source_error"?[]:(data.recentDraws??[]);
  const full=data.latestFullDraw;
@@ -29,7 +32,7 @@ export default function Home({data}:{data:Data}){
   <PublicHeader/>
   <section className="home-instant" aria-labelledby="instant-results-title">
    <div className="home-instant-head"><div><span className="section-eyebrow">{t.eyebrow}</span><h1 id="instant-results-title">{t.title}</h1><p>{t.intro}</p></div>{official&&<span className="home-verified-pill"><ShieldCheck size={15}/>{t.verified}</span>}</div>
-   <div className="home-ticket-first"><QuickTicketCheck latestDate={full?.drawDate??data.latest?.drawDate??""} t={t}/></div>
+   <div className="home-ticket-first" id="ticket-checker"><QuickTicketCheck key={`${initialDate}:${initialTicket}`} initialDate={initialDate} initialTicket={initialTicket} latestDate={full?.drawDate??data.latest?.drawDate??""} t={t}/></div>
    <AdSlot placement="home_inline"/>
    <div className="home-instant-grid">
     <section className="home-full-prizes" aria-label={t.full}>
@@ -55,20 +58,35 @@ export default function Home({data}:{data:Data}){
     </section>
    </div>
    <div className="home-recent-heading"><div><span className="section-eyebrow">{t.recent}</span><h2>{t.previous}</h2></div><Link href="/results">{t.all}<ArrowRight size={15}/></Link></div>
-   <div className="home-recent-grid">{draws.map((draw,index)=><article className="home-recent-card" key={draw.drawDate}><header><span>{index===0?"LATEST":"DRAW"}</span><time>{draw.drawDate}</time></header><b>{draw.firstPrize}</b><div><span>{t.front} <strong>{draw.front31} · {draw.front32}</strong></span><span>{t.last3} <strong>{draw.last31} · {draw.last32}</strong></span><span>{t.last2} <strong>{draw.last2}</strong></span></div><footer><Link href={`/results/${draw.drawDate}`}>{t.view}<ArrowRight size={13}/></Link><Link href={`/check?date=${draw.drawDate}`}>{t.checkLink}<TicketCheck size={13}/></Link></footer></article>)}</div>
+   <div className="home-recent-grid">{draws.map((draw,index)=><article className="home-recent-card" key={draw.drawDate}><header><span>{index===0?"LATEST":"DRAW"}</span><time>{draw.drawDate}</time></header><b>{draw.firstPrize}</b><div><span>{t.front} <strong>{draw.front31} · {draw.front32}</strong></span><span>{t.last3} <strong>{draw.last31} · {draw.last32}</strong></span><span>{t.last2} <strong>{draw.last2}</strong></span></div><footer><Link href={`/results/${draw.drawDate}`}>{t.view}<ArrowRight size={13}/></Link><Link href={ticketCheckerHref(draw.drawDate)}>{t.checkLink}<TicketCheck size={13}/></Link></footer></article>)}</div>
   </section>
   <PublicFooter/>
  </main>
 }
 
 function PrizeGroup({title,values,unavailable,amount}:{title:string;values:string[];unavailable:string;amount:string}){return <section className="home-prize-group"><header><div><small>{title}</small><b className="home-prize-count">{values.length}</b></div><strong className="home-prize-amount">{amount}</strong></header><div className="home-prize-numbers">{values.length?values.map((n,i)=><b key={title+"-"+i}>{n}</b>):<span className="home-prize-unavailable">{unavailable}</span>}</div></section>}
-function QuickTicketCheck({latestDate,t}:{latestDate:string;t:typeof phase6dCopy.en}){
- const [ticket,setTicket]=useState(""),[busy,setBusy]=useState(false),[result,setResult]=useState<{status:string;message?:string;result?:{ticket:string;drawDate:string;isWinner:boolean|null;matchedPrizes:{category:PrizeCategory;matchedNumber:string}[];verificationStatus:string;isOfficial:boolean}}|null>(null);
+function QuickTicketCheck({latestDate,initialDate,initialTicket,t}:{latestDate:string;initialDate:string;initialTicket:string;t:typeof phase6dCopy.en}){
+ const {language}=useLanguage();
+ const pc=sharedCopy[language];
+ const dates={
+  en:{choose:"Draw date",latest:"Leave blank to check the latest draw"},
+  th:{choose:"วันที่ออกรางวัล",latest:"เว้นว่างเพื่อตรวจงวดล่าสุด"},
+  my:{choose:"ထီထွက်ရက်",latest:"မရွေးထားရင် နောက်ဆုံးထွက်ရလဒ်နဲ့ တိုက်ပေးပါမယ်။"},
+ }[language];
+ const [date,setDate]=useState(initialDate);
+ const [ticket,setTicket]=useState(initialTicket),[busy,setBusy]=useState(false),[result,setResult]=useState<{status:string;message?:string;result?:{ticket:string;drawDate:string;isWinner:boolean|null;matchedPrizes:{category:PrizeCategory;matchedNumber:string}[];verificationStatus:string;isOfficial:boolean}}|null>(null);
+ const onTicket=useCallback((value:string)=>{setTicket(value);setResult(null)},[]);
  const categoryNames: Record<PrizeCategory,string> = {
   FIRST_PRIZE:t.first,NEAR_FIRST_PRIZE:t.near,SECOND_PRIZE:t.second,THIRD_PRIZE:t.third,
   FOURTH_PRIZE:t.fourth,FIFTH_PRIZE:t.fifth,FRONT_3:t.front,LAST_3:t.last3,LAST_2:t.last2,
  };
  const normalized=ticket.replace(/[๐-๙]/g,d=>String("๐๑๒๓๔๕๖๗๘๙".indexOf(d))).replace(/[၀-၉]/g,d=>String("၀၁၂၃၄၅၆၇၈၉".indexOf(d)));
- async function check(e:FormEvent){e.preventDefault();if(!/^\d{6}$/.test(normalized)){setResult({status:"error",message:t.invalid});return}const playWinner=beginWinnerSound();setBusy(true);setResult(null);try{const response=await fetch("/api/check",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({ticket:normalized,date:latestDate||undefined})});const payload=await response.json();setResult(payload);if(payload?.status==="ok"&&payload.result?.isWinner===true)playWinner(payload.result.highestPrizeCategory==="FIRST_PRIZE")}catch{setResult({status:"error",message:t.failed})}finally{setBusy(false)}}
- return <aside className="home-quick-check"><span className="section-eyebrow">{t.checker}</span><h2>{t.checkTitle}</h2><p>{t.checkIntro}</p><form onSubmit={check}><label htmlFor="home-ticket">{t.ticket}</label><input id="home-ticket" inputMode="numeric" autoComplete="off" maxLength={6} placeholder="000000" value={ticket} onChange={e=>{setTicket(e.target.value.replace(/[^0-9๐-๙၀-၉]/g,"").slice(0,6));setResult(null)}}/><small>{normalized.length}/6 {t.digits}</small><button disabled={busy||normalized.length!==6}>{busy?t.checking:t.check}<ArrowRight size={16}/></button></form><Link className="home-scan-link" href="/check"><TicketCheck size={16}/>{t.scan}</Link>{result&&<div className={result.status==="ok"?"home-quick-result":"home-quick-error"} role="status">{result.status==="ok"&&result.result?<><b>{result.result.isWinner===true?t.win:result.result.isWinner===false?t.lose:result.result.matchedPrizes.length?t.found:t.incomplete}</b><small>{result.result.drawDate}{result.result.isOfficial&&` · ${result.result.verificationStatus==="FULL_PRIZE_SET_VERIFIED"?t.fullData:t.summary}`}</small>{result.result.matchedPrizes.map((m,i)=><span key={m.category+i}>{categoryNames[m.category]} · {m.matchedNumber} · {prizeAmount(m.category)}</span>)}</>:<span>{result.message??t.unknown}</span>}</div>}</aside>
+ async function check(e:FormEvent){e.preventDefault();if(!/^\d{6}$/.test(normalized)){setResult({status:"error",message:t.invalid});return}const playWinner=beginWinnerSound();setBusy(true);setResult(null);try{const response=await fetch("/api/check",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({ticket:normalized,date:date||latestDate||undefined})});const payload=await response.json();setResult(payload);if(payload?.status==="ok"&&payload.result?.isWinner===true)playWinner(payload.result.highestPrizeCategory==="FIRST_PRIZE")}catch{setResult({status:"error",message:pc.networkError})}finally{setBusy(false)}}
+ return <aside className="home-quick-check"><span className="section-eyebrow">{t.checker}</span><h2>{t.checkTitle}</h2><p>{t.checkIntro}</p><form onSubmit={check}><label htmlFor="home-ticket">{t.ticket}</label><input id="home-ticket" inputMode="numeric" autoComplete="off" maxLength={6} placeholder="000000" value={ticket} disabled={busy} onChange={e=>onTicket(e.target.value.replace(/[^0-9๐-๙၀-၉]/g,""))}/><small>{normalized.length}/6 {t.digits}</small><button disabled={busy||normalized.length!==6}>{busy?t.checking:t.check}<ArrowRight size={16}/></button></form><details className="home-checker-date" open={initialDate?true:undefined}>
+  <summary>{dates.choose}{date&&` · ${date}`}</summary>
+  <label className="sr-only" htmlFor="home-ticket-date">{dates.choose}</label>
+  <input id="home-ticket-date" type="date" value={date} disabled={busy} onChange={e=>{setDate(e.target.value);setResult(null)}}/>
+  <small>{dates.latest}</small>
+ </details>
+ <HomeTicketScanner onTicket={onTicket} disabled={busy}/>{result&&<div className={result.status==="ok"?"home-quick-result":"home-quick-error"} role="status">{result.status==="ok"&&result.result?<><b>{result.result.isWinner===true?t.win:result.result.isWinner===false?t.lose:result.result.matchedPrizes.length?t.found:t.incomplete}</b><small>{result.result.drawDate}{result.result.isOfficial&&` · ${result.result.verificationStatus==="FULL_PRIZE_SET_VERIFIED"?t.fullData:t.summary}`}</small>{result.result.matchedPrizes.map((m,i)=><span key={m.category+i}>{categoryNames[m.category]} · {m.matchedNumber} · {prizeAmount(m.category)}</span>)}</>:<span>{result.message??t.unknown}</span>}</div>}</aside>
 }
