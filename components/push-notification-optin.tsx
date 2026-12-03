@@ -15,7 +15,7 @@ export function PushNotificationOptIn(){
    await loadScript("https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js");await loadScript("https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js");
    const firebase=window.firebase;if(!firebase)throw new Error("Firebase messaging could not be initialized.");
    if(!firebase.apps.length)firebase.initializeApp(config.firebase);
-   const registration=await navigator.serviceWorker.register("/firebase-messaging-sw.js",{scope:"/"});
+   const registration=await navigator.serviceWorker.register("/sw.js",{scope:"/"});
    const token=await firebase.messaging().getToken({vapidKey:config.vapidKey,serviceWorkerRegistration:registration});if(!token)throw new Error("The browser did not issue a push token.");
    let deviceId=localStorage.getItem("thai-lotto-push-device");if(!deviceId){deviceId=crypto.randomUUID();localStorage.setItem("thai-lotto-push-device",deviceId)}
    const saved=await fetch("/api/push/register",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token,platform:"web",deviceId})});const result=await saved.json();if(!saved.ok)throw new Error(result.error||"Could not register this browser.");

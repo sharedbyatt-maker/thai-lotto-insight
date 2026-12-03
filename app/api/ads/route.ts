@@ -1,10 +1,12 @@
 import {env} from "cloudflare:workers";
+import {commercialMonetizationGuard} from "../../../lib/commercial";
 import {AD_PLACEMENTS} from "../../../lib/ads";
 export const dynamic="force-dynamic";
 export async function GET(request:Request){
  const placement=new URL(request.url).searchParams.get("placement");
  if(!AD_PLACEMENTS.includes(placement as typeof AD_PLACEMENTS[number]))return Response.json({ads:[]},{headers:{"Cache-Control":"public, max-age=30"}});
  try{
+  if(!commercialMonetizationGuard().enabled)return Response.json({ads:[],settings:{adsenseEnabled:false}},{headers:{"Cache-Control":"no-store"}});
   const now=new Date().toISOString();
   const settings=await env.DB.prepare("SELECT ads_enabled,direct_ads_enabled,adsense_enabled,adsense_publisher_id FROM v3_ads_settings WHERE id=1").first<{ads_enabled:number;direct_ads_enabled:number;adsense_enabled:number;adsense_publisher_id:string|null}>();
   if(!settings?.ads_enabled)return Response.json({ads:[],settings:{adsenseEnabled:false}},{headers:{"Cache-Control":"public, max-age=30, stale-while-revalidate=60"}});

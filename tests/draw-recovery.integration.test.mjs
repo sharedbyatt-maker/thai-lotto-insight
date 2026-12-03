@@ -153,3 +153,22 @@ test("full prize storage keeps both official positions for a repeated fifth-priz
     assert.equal(db.prepare("SELECT completeness FROM v3_full_prize_draws").get().completeness,"FULL_PRIZE_SET_VERIFIED");
   } finally {db.close()}
 });
+
+
+test("partial Sanook prizes stay outside the verified archive and cannot replace official prizes", async()=>{
+  const db=createTestDatabase();
+  try {
+    const adapter=d1Adapter(db);
+    const partial={...fullDraw,source:"Sanook (preliminary)",sourceHash:"partial",
+      last2:"",front3:[],last3:[],nearFirst:[],secondPrize:[],thirdPrize:[],fourthPrize:[],fifthPrize:[]};
+    const stored=await store.persistFullPrizeDraw(partial,adapter);
+    assert.equal(stored.changed,true);
+    assert.equal(stored.summaryChanged,false);
+    assert.equal(db.prepare("SELECT count(*) n FROM v3_full_prize_entries").get().n,1);
+    assert.equal(db.prepare("SELECT count(*) n FROM v3_lottery_draws").get().n,0);
+    assert.equal((await store.persistFullPrizeDraw(partial,adapter)).changed,false);
+    assert.equal((await store.persistFullPrizeDraw(fullDraw,adapter)).summaryChanged,true);
+    assert.equal((await store.persistFullPrizeDraw({...partial,sourceHash:"late-preliminary"},adapter)).changed,false);
+    assert.equal(db.prepare("SELECT source_name FROM v3_full_prize_draws WHERE is_active=1").get().source_name,"GLO");
+  } finally {db.close()}
+});

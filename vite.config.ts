@@ -16,7 +16,7 @@ const localBindingConfig = {
   compatibility_flags: ["nodejs_compat"],
   // Run only three daily checkpoints at 15:00, 17:00 and 20:00 Bangkok time.
   // The draw calendar and stored-result guard make non-draw days read-only no-ops.
-  triggers: { crons: ["0 8,10,13 * * *"] },
+  triggers: { crons: ["0 8,10,13 * * *", "10,20,30,40,50 8-10 * * *", "0 9 * * *"] },
   d1_databases: d1
     ? [
         {

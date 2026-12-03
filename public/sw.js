@@ -10,4 +10,26 @@ self.addEventListener("fetch",event=>{
   if(!STATIC_DESTINATIONS.has(request.destination))return;
   event.respondWith((async()=>{const cache=await caches.open(CACHE),cached=await cache.match(request);if(cached)return cached;try{const response=await fetch(request);if(response.ok&&response.type==="basic"&&!response.headers.get("cache-control")?.includes("no-store"))await cache.put(request,response.clone());return response}catch{return cached??Response.error()}})());
 });
-self.addEventListener("notificationclick",event=>{event.notification.close();event.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(clients=>{const target=clients.find(client=>client.url.includes("/my-tickets"));if(target)return target.focus();return self.clients.openWindow("/my-tickets")}))});
+self.addEventListener("push",event=>{
+  let message;
+  try{message=event.data?.json()}catch{return}
+  const data=message?.data;
+  if(typeof data?.title!=="string"||typeof data?.body!=="string")return;
+  event.waitUntil(self.registration.showNotification(data.title,{
+    body:data.body,icon:"/favicon.svg",tag:data.campaignId,image:data.imageUrl,data:{link:data.link},
+  }));
+});
+self.addEventListener("notificationclick",event=>{
+  event.notification.close();
+  event.waitUntil((async()=>{
+    const target=new URL(event.notification.data?.link||"/my-tickets",self.location.origin);
+    if(target.origin!==self.location.origin)return;
+    const clients=await self.clients.matchAll({type:"window",includeUncontrolled:true});
+    const client=clients.find(item=>item.url===target.href)??clients[0];
+    if(client){
+      if(client.url!==target.href)await client.navigate(target.href);
+      return client.focus();
+    }
+    return self.clients.openWindow(target.href);
+  })());
+});

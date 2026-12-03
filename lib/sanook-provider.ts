@@ -23,11 +23,13 @@ export function findSanookDetailUrl(homeHtml: string, drawDate: string): string 
   const expectedDate = thaiDateLabel(drawDate);
   const links = /<a\b[^>]*href=["']([^"']*\/lotto\/check\/[^"']*)["'][^>]*>[\s\S]*?<\/a>/gi;
   for (const match of homeHtml.matchAll(links)) {
-    const index = match.index ?? 0;
-    const context = homeHtml.slice(Math.max(0, index - 500), Math.min(homeHtml.length, index + match[0].length + 500));
-    if (normalizeText(context).includes(expectedDate)) {
-      try { return new URL(match[1], SANook_LOTTO_URL).toString(); } catch { /* try the next candidate */ }
-    }
+    try {
+      const candidate = new URL(match[1], SANook_LOTTO_URL);
+      const [year, month, day] = drawDate.split("-");
+      if (candidate.origin === new URL(SANook_LOTTO_URL).origin &&
+          candidate.pathname === `/lotto/check/${day}${month}${Number(year) + 543}/` &&
+          normalizeText(homeHtml).includes(expectedDate)) return candidate.toString();
+    } catch { /* ignore malformed links */ }
   }
   return null;
 }
@@ -47,11 +49,10 @@ const sections: Section[] = [
 ];
 
 function sectionNumbers(text: string, section: Section, start: number, end: number): string[] {
-  const values = (text.slice(start, end).match(/\b\d+\b/g) ?? []).filter(value => value.length === section.digits);
-  if (values.length !== section.count) {
-    throw new Error(`Sanook ${String(section.key)}: expected ${section.count} ${section.digits}-digit numbers, received ${values.length}`);
-  }
-  return values;
+  const numberBlock = /^(?:[0-9]+|x+)(?: (?:[0-9]+|x+))*/i.exec(text.slice(start, end).trim());
+  const values = numberBlock?.[0].split(" ") ?? [];
+  if (values.some(value => value.length !== section.digits || !/^\d+$/.test(value))) return [];
+  return values.length === section.count && new Set(values).size === section.count ? values : [];
 }
 
 function thaiDateLabel(date: string): string {
@@ -68,32 +69,32 @@ async function hash(value: string): Promise<string> {
 /**
  * Sanook's result detail page publishes the complete nine-category L6 prize
  * list. It is a preliminary secondary source until GLO independently confirms it.
- * Placeholder strings (xxxxxx/xxx/xx), missing categories and partial pages fail closed.
+ * Partial reads accept only complete individual categories and reject placeholders.
+ * Strict reads still require every category.
  */
-export async function parseSanookFullDraw(html: string, drawDate: string, sourceUrl: string): Promise<FullPrizeDraw> {
+export async function parseSanookFullDraw(html: string, drawDate: string, sourceUrl: string, allowPartial = false): Promise<FullPrizeDraw> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(drawDate)) throw new Error("Invalid Sanook draw date");
   const text = normalizeText(html);
   if (!text.includes(`งวดวันที่ ${thaiDateLabel(drawDate)}`)) {
     throw new Error("Sanook page date does not match the requested draw");
   }
 
-  const located = sections.map(section => {
+  const located = sections.flatMap(section => {
     const match = section.pattern.exec(text);
-    if (!match || match.index === undefined) throw new Error(`Sanook page is missing ${String(section.key)} result section`);
-    return { section, start: match.index + match[0].length };
+    if (!match || match.index === undefined) return [];
+    return [{ section, heading: match.index, start: match.index + match[0].length }];
   }).sort((a, b) => a.start - b.start);
 
   const parsed = new Map<string, string[]>();
   for (let index = 0; index < located.length; index++) {
     const current = located[index];
-    const end = located[index + 1]?.section.pattern.exec(text.slice(current.start))?.index;
-    const sectionEnd = end === undefined ? text.length : current.start + end;
+    const sectionEnd = located[index + 1]?.heading ?? text.length;
     parsed.set(String(current.section.key), sectionNumbers(text, current.section, current.start, sectionEnd));
   }
 
-  const firstPrize = parsed.get("firstPrize")?.[0];
-  const last2 = parsed.get("last2")?.[0];
-  if (!firstPrize || !last2) throw new Error("Sanook result is incomplete");
+  const firstPrize = parsed.get("firstPrize")?.[0] ?? "";
+  const last2 = parsed.get("last2")?.[0] ?? "";
+  if (![...parsed.values()].some(numbers => numbers.length)) throw new Error("Sanook has no available prizes");
   const draw = {
     drawDate,
     firstPrize,
@@ -107,7 +108,7 @@ export async function parseSanookFullDraw(html: string, drawDate: string, source
     fifthPrize: parsed.get("fifthPrize") ?? [],
     source: "Sanook (preliminary)",
     sourceUrl,
-    sourceHash: await hash(html),
+    sourceHash: await hash(JSON.stringify({drawDate, prizes: [...parsed].filter(([, values]) => values.length).sort(([a], [b]) => a.localeCompare(b))})),
     verifiedAt: new Date().toISOString(),
   };
   const repeatedFifthPrize = draw.drawDate === "2019-08-01" && draw.fifthPrize.filter(number => number === "354809").length === 2;
@@ -120,32 +121,25 @@ export async function parseSanookFullDraw(html: string, drawDate: string, source
     counts.every(([values, expected, digits, distinct = expected]) =>
       values.length === expected && new Set(values).size === distinct &&
       values.every(number => number.length === digits && /^\d+$/.test(number)));
-  if (!complete) throw new Error("Sanook page did not contain a complete, valid 173-number prize set");
-  return { ...draw, completeness: "FULL_PRIZE_SET_VERIFIED" };
+  if (!complete && !allowPartial) throw new Error("Sanook page did not contain a complete, valid 173-number prize set");
+  return { ...draw, completeness: complete ? "FULL_PRIZE_SET_VERIFIED" : "SUMMARY_VERIFIED" };
 }
 
 export async function fetchSanookFullDraw(drawDate: string): Promise<FullPrizeDraw> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(drawDate)) throw new Error("Invalid Sanook draw date");
-  const homeResponse = await fetch(SANook_LOTTO_URL, {
-    headers: { accept: "text/html,application/xhtml+xml", "user-agent": "Mozilla/5.0 (compatible; ThaiLottoInsight/3.2)" },
-    redirect: "follow",
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!homeResponse.ok) throw new Error(`Sanook home HTTP ${homeResponse.status}`);
-  const homeHtml = await homeResponse.text();
   const [year, month, day] = drawDate.split("-");
   const thaiPath = `${day}${month}${Number(year) + 543}`;
-  const sourceUrl = findSanookDetailUrl(homeHtml, drawDate) ?? `${SANook_DETAIL_URL}/${thaiPath}/`;
+  const sourceUrl = `${SANook_DETAIL_URL}/${thaiPath}/`;
   const response = await fetch(sourceUrl, {
     headers: {
       accept: "text/html,application/xhtml+xml",
       "user-agent": "Mozilla/5.0 (compatible; ThaiLottoInsight/3.2; +https://thai-lotto-insight.sharedbyatt.workers.dev)",
     },
     redirect: "follow",
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(6000),
   });
   if (!response.ok) throw new Error(`Sanook HTTP ${response.status}`);
   const html = await response.text();
   if (html.length < 1000) throw new Error("Sanook returned an unexpectedly short page");
-  return parseSanookFullDraw(html, drawDate, sourceUrl);
+  return parseSanookFullDraw(html, drawDate, sourceUrl, true);
 }

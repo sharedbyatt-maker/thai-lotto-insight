@@ -78,10 +78,12 @@ export function scheduledDrawDate(now = new Date()) {
   return isExpectedDrawDate(today) ? today : latestDueDrawDate(now);
 }
 
-/** Three Bangkok-time checkpoints per day: 15:00, 17:00 and 20:00.
+/** Bangkok recovery checkpoints at 15:00, 17:00 and 20:00, with ten-minute polling from 15:00 to 17:50 on draw days.
  * The worker additionally checks whether a draw is due and already stored. */
 export function isDrawSyncWindow(now = new Date()) {
   const bangkok = bangkokClock(now);
   const hour = bangkok.getUTCHours();
-  return bangkok.getUTCMinutes() === 0 && [15, 17, 20].includes(hour);
+  const minute = bangkok.getUTCMinutes();
+  if (minute === 0 && [15, 17, 20].includes(hour)) return true;
+  return hour >= 15 && hour < 18 && minute % 10 === 0 && isExpectedDrawDate(bangkokDate(now));
 }
