@@ -264,3 +264,74 @@
     scroll-margin-top: .75rem;
   }
 }
+
+.home-instant .home-instant-head {
+  display: grid;
+  align-items: start;
+  justify-content: stretch;
+  gap: .3rem;
+  margin-bottom: clamp(.8rem, 2vw, 1.25rem);
+}
+
+.home-instant-head .home-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem .75rem;
+}
+
+.home-instant-head .home-title-row h1 {
+  margin: 0;
+  line-height: 1.3;
+}
+
+.home-instant .home-instant-head p {
+  margin: 0;
+  line-height: 1.65;
+}
+
+.home-title-row .home-verified-pill {
+  padding: .25rem .55rem;
+}
+
+:lang(my) .home-instant-head :is(.section-eyebrow, h1),
+:lang(th) .home-instant-head :is(.section-eyebrow, h1) {
+  letter-spacing: normal;
+}
+
+@media (max-width: 440px) {
+  .home-results-app .public-header .public-header-row {
+    gap: .35rem;
+    padding-block: .4rem .45rem;
+  }
+
+  .home-results-app .public-header-brand > span:first-child {
+    width: 2.15rem;
+    height: 2.15rem;
+    border-radius: .7rem;
+  }
+
+  .home-results-app .public-header .header-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .home-results-app .header-controls :is(.theme-control, .language-control) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .home-results-app .header-controls :is(.theme-control, .language-control) button {
+    min-width: 0;
+    justify-content: center;
+  }
+
+  .home-results-app .home-instant {
+    padding-top: .85rem;
+  }
+
+  .home-instant-head .home-title-row h1 {
+    font-size: clamp(1.5rem, 7vw, 2rem);
+  }
+}
