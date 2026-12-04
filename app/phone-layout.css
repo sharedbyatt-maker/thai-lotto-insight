@@ -123,7 +123,7 @@
     font-size: max(1rem, 16px);
   }
 
-  #ticket-checker, #rankings, #evidence, #why {
+  #ticket-checker, #rankings, #why {
     scroll-margin-top: 5rem;
   }
 
@@ -260,7 +260,7 @@
     gap: .45rem;
   }
 
-  #ticket-checker, #rankings, #evidence, #why {
+  #ticket-checker, #rankings, #why {
     scroll-margin-top: .75rem;
   }
 }
