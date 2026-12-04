@@ -26,7 +26,54 @@ const tabs=[{href:"/",label:language==="my"?"ပင်မ":language==="th"?"ห�
   </button>
   <div className="header-controls" id="public-header-settings"><ThemeControl/><div className="language-control flex shrink-0 rounded-xl border border-[#d5ded8] bg-white p-1 shadow-sm" aria-label={t("languageLabel")}><span className="sr-only">{t("languageLabel")}</span>{LANGUAGES.map(item=><button type="button" key={item} aria-pressed={language===item} onClick={()=>setLanguage(item)} className={`rounded-lg px-2.5 py-1.5 text-xs font-black transition ${language===item?"bg-[#123b2e] text-white":"text-[#5b6961] hover:bg-[#f0f4f1]"}`}>{labels[item]}</button>)}</div></div></div></div><nav className="desktop-primary-nav flex items-center gap-2 border-t border-[#e6ebe7] py-2.5 text-sm font-bold" aria-label={t("primaryNavigation")}>{tabs.map(({href,label,Icon})=><Link key={href} href={href} aria-current={path===href|| (href==="/2-digit"&&path.startsWith("/2-digit"))?"page":undefined} className={`nav-tab ${path===href||(href==="/2-digit"&&path.startsWith("/2-digit"))?"active":""}`}><Icon size={16}/>{label}</Link>)}</nav></div></header><AdSlot placement="site_top"/><nav className="mobile-app-dock" aria-label={t("primaryNavigation")}>{tabs.map(({href,label,mobileLabel,Icon})=><Link key={href} href={href} aria-label={mobileLabel?mobileLabel+" · "+label:undefined} aria-current={path===href||(href==="/2-digit"&&path.startsWith("/2-digit"))?"page":undefined} className={path===href||(href==="/2-digit"&&path.startsWith("/2-digit"))?"active":""}><Icon size={20} aria-hidden="true"/><span>{mobileLabel??label}</span></Link>)}</nav></>}
 function ThemeControl(){const{theme,setTheme}=useTheme();const options=[{value:"system",label:"Auto",Icon:Laptop},{value:"light",label:"Light",Icon:Sun},{value:"dark",label:"Dark",Icon:Moon}];return <div className="theme-control" aria-label="Color theme">{options.map(({value,label,Icon})=><button type="button" key={value} title={label} aria-label={`${label} theme`} aria-pressed={theme===value} onClick={()=>setTheme(value)}><Icon size={14}/><span>{label}</span></button>)}</div>}
-export function PublicFooter(){const{language,t}=useLanguage(),[build,setBuild]=useState<{release:string;shortSha:string;deploymentVersion:string}|null>(null);useEffect(()=>{fetch("/api/build").then(r=>r.ok?r.json():null).then(setBuild).catch(()=>setBuild(null))},[]);const independent={en:"Independent informational website · Not affiliated with or endorsed by GLO",th:"เว็บไซต์ข้อมูลอิสระ · ไม่ได้เป็นส่วนหนึ่งหรือได้รับการรับรองจาก GLO",my:"သီးခြားအချက်အလက် website · GLO ရဲ့ website သို့မဟုတ် GLO က ထောက်ခံထားတဲ့ website မဟုတ်ပါ"}[language],links={en:["About","Privacy","Cookies","Disclaimer","Contact"],th:["เกี่ยวกับเรา","ความเป็นส่วนตัว","คุกกี้","ข้อจำกัด","ติดต่อ"],my:["အကြောင်း","ကိုယ်ရေးအချက်အလက်","Cookie","သတိပြုရန်","ဆက်သွယ်ရန်"]}[language];return <><PushNotificationOptIn/><footer className="public-footer border-t border-[#dfe5df] bg-[#102b22] text-white"><div className="mx-auto grid max-w-6xl gap-7 px-4 py-10 md:grid-cols-[1fr_auto]"><div><div className="flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 text-sm font-black">TL</span><b>ThaiLotto Insight</b></div><p className="mt-4 max-w-3xl text-sm leading-6 text-[#bfd0c8]">{t("informational")}</p><p className="mt-2 text-xs font-semibold text-[#e8c97f]">{independent}</p><nav className="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-xs font-bold text-[#d8e5df]" aria-label="Legal"><Link href="/about">{links[0]}</Link><Link href="/privacy">{links[1]}</Link><Link href="/cookies">{links[2]}</Link><Link href="/disclaimer">{links[3]}</Link><Link href="/contact">{links[4]}</Link><Link href="/data-sources">GLO source</Link><Link href="/history">{language==="my"?"မှတ်တမ်း":language==="th"?"ประวัติ":"History"}</Link><Link href="/methodology">{language==="my"?"နည်းလမ်း":language==="th"?"วิธีการ":"Methodology"}</Link></nav></div>{build&&<div className="self-end rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-xs leading-6 text-[#bfd0c8]"><b className="text-white">{build.release}</b><br/>{t("buildLabel")}: {build.shortSha}<br/>{t("deploymentLabel")}: {build.deploymentVersion}</div>}</div></footer><AdSlot placement="site_footer"/></>}
+const footerLinks = {
+  en: {explore:"Explore", help:"Support & policies", about:"About", sources:"Data sources", history:"History", methodology:"Methodology", contact:"Contact", privacy:"Privacy", cookies:"Cookies", disclaimer:"Disclaimer"},
+  my: {explore:"အချက်အလက်", help:"အကူအညီနှင့် မူဝါဒများ", about:"အကြောင်း", sources:"ရလဒ်ရင်းမြစ်များ", history:"မှတ်တမ်း", methodology:"တွက်ချက်နည်း", contact:"ဆက်သွယ်ရန်", privacy:"ကိုယ်ရေးအချက်အလက်", cookies:"Cookie", disclaimer:"သတိပြုရန်"},
+  th: {explore:"ข้อมูล", help:"ความช่วยเหลือและนโยบาย", about:"เกี่ยวกับเรา", sources:"แหล่งข้อมูล", history:"ประวัติ", methodology:"วิธีการ", contact:"ติดต่อ", privacy:"ความเป็นส่วนตัว", cookies:"คุกกี้", disclaimer:"ข้อจำกัด"},
+};
+
+export function PublicFooter() {
+  const {language,t}=useLanguage();
+  const labels=footerLinks[language];
+  const [shortSha,setShortSha]=useState<string|null>(null);
+
+  useEffect(()=>{
+    fetch("/api/build")
+      .then(response=>response.ok?response.json():null)
+      .then(build=>setShortSha(build?.shortSha??null))
+      .catch(()=>setShortSha(null));
+  },[]);
+
+  return <>
+    <PushNotificationOptIn/>
+    <footer className="public-footer">
+      <div className="public-footer-inner">
+        <Link href="/" className="public-footer-brand">
+          <span aria-hidden="true">TL</span>
+          <strong>ThaiLotto Insight</strong>
+        </Link>
+        <nav className="public-footer-links" aria-label={labels.explore}>
+          <h2>{labels.explore}</h2>
+          <Link href="/about">{labels.about}</Link>
+          <Link href="/data-sources">{labels.sources}</Link>
+          <Link href="/history">{labels.history}</Link>
+          <Link href="/methodology">{labels.methodology}</Link>
+        </nav>
+        <nav className="public-footer-links" aria-label={labels.help}>
+          <h2>{labels.help}</h2>
+          <Link href="/contact">{labels.contact}</Link>
+          <Link href="/privacy">{labels.privacy}</Link>
+          <Link href="/cookies">{labels.cookies}</Link>
+          <Link href="/disclaimer">{labels.disclaimer}</Link>
+        </nav>
+        {shortSha&&shortSha!=="unknown"&&<div className="public-footer-build">
+          <Link href="/api/build">{t("buildLabel")} <code>{shortSha}</code></Link>
+        </div>}
+      </div>
+    </footer>
+    <AdSlot placement="site_footer"/>
+  </>;
+}
 export function PublicPage({children}:{children:React.ReactNode}){return <main id="main-content" className="min-h-screen bg-[#f6f8f5] text-[#13231d]" tabIndex={-1}><PublicHeader/>{children}<PublicFooter/></main>}
 type PublicData={dataMeta?:{dataCutoff?:string|null;lastSuccessfulSync?:string|null;source?:{name?:string|null};freshness?:{isStale?:boolean}};latest?:{sourceName?:string|null}}|null;
 export function DataMeta({data}:{data:PublicData}){const{t}=useLanguage();return <div className="mt-6 grid gap-2 border-t border-[#e2e8e3] pt-4 text-xs text-[#6d7971] sm:grid-cols-3"><span><b className="block text-[#38473f]">{t("dataCutoff")}</b>{data?.dataMeta?.dataCutoff??"—"}</span><span><b className="block text-[#38473f]">{t("lastSync")}</b>{data?.dataMeta?.lastSuccessfulSync??"—"}</span><span><b className="block text-[#38473f]">{t("source")}</b>{data?.dataMeta?.source?.name??data?.latest?.sourceName??"—"} · {data?.dataMeta?.freshness?.isStale?t("stale"):t("fresh")}</span></div>}
