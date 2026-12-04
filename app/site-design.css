@@ -396,13 +396,17 @@
   margin: 0 0 .35rem;
   padding: .45rem .65rem;
   border-radius: .55rem;
-  color-scheme: inherit;
+  color-scheme: light;
   font-family: inherit;
   font-size: 1rem;
   font-weight: 500;
   line-height: 1.4;
   letter-spacing: normal;
   font-variant-numeric: tabular-nums;
+}
+
+.dark #main-content .home-checker-date input[type="date"] {
+  color-scheme: dark;
 }
 
 #main-content .home-checker-date small {
