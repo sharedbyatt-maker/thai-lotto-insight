@@ -790,3 +790,125 @@
   font-size: var(--site-label);
   cursor: pointer;
 }
+
+.archive-history {
+  margin-top: 1.25rem;
+}
+
+.archive-history > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .35rem .75rem;
+  margin-bottom: .65rem;
+}
+
+.archive-history h2 {
+  font-size: var(--site-heading);
+  scroll-margin-top: 5.5rem;
+}
+
+.archive-range {
+  color: var(--site-muted);
+  font-size: var(--site-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.archive-table-frame {
+  border: 1px solid var(--site-border);
+  border-radius: .75rem;
+  background: var(--site-surface);
+}
+
+.archive-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.archive-table :is(th, td) {
+  padding: .35rem clamp(.4rem, 1.6vw, 1rem);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.archive-table thead th {
+  color: var(--site-muted);
+  font-size: var(--site-label);
+  font-weight: 650;
+}
+
+.archive-table thead th:first-child {
+  width: 36%;
+}
+
+.archive-table thead th:last-child {
+  width: 3.25rem;
+}
+
+.archive-table tbody :is(th, td) {
+  border-top: 1px solid var(--site-border);
+}
+
+.archive-table tbody th {
+  color: var(--site-ink);
+  font-size: var(--site-label);
+  font-weight: 570;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.archive-table .archive-number {
+  font-size: var(--site-body);
+  font-variant-numeric: tabular-nums;
+  font-weight: 720;
+}
+
+.archive-table .archive-last-two {
+  color: var(--site-accent);
+}
+
+.archive-table td:last-child {
+  padding: .1rem .2rem;
+}
+
+.archive-draw-link,
+.archive-pagination button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  border-radius: .5rem;
+  color: var(--site-accent);
+}
+
+.archive-draw-link {
+  min-width: 2.75rem;
+}
+
+.archive-pagination {
+  display: flex;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-top: .75rem;
+}
+
+.archive-pagination button {
+  gap: .45rem;
+  padding-inline: .7rem;
+  border: 1px solid var(--site-border);
+  background: var(--site-surface);
+  font-size: var(--site-label);
+  font-weight: 650;
+}
+
+.archive-draw-link:hover,
+.archive-pagination button:not(:disabled):hover {
+  background: var(--site-active);
+}
+
+.archive-pagination button:disabled {
+  color: var(--site-muted);
+  opacity: .65;
+}
