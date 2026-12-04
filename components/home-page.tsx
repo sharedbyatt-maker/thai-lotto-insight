@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import {FormEvent,useCallback,useState} from "react";
-import {ArrowRight,ShieldCheck,Ticket} from "lucide-react";
+import {ArrowRight,ChevronDown,ShieldCheck,Ticket} from "lucide-react";
 import {beginWinnerSound} from "../lib/winner-sound";
 import {PublicHeader,PublicFooter} from "./public-shell";
 import {AdSlot} from "./ad-slot";
@@ -52,13 +52,13 @@ export default function Home({data,initialDate,initialTicket}:{data:Data;initial
        <PrizeGroup title={t.last2} values={full.last2?[full.last2]:[]} unavailable={t.unavailable} amount="2,000 THB"/>
       </div>
       <details className="home-more-prizes">
-       <summary>{t.morePrizes}</summary>
-       <div className="home-prize-grid">
-        <PrizeGroup title={t.near} values={full.nearFirst} unavailable={t.unavailable} amount="100,000 THB"/>
-        <PrizeGroup title={t.second} values={full.secondPrize} unavailable={t.unavailable} amount="200,000 THB"/>
-        <PrizeGroup title={t.third} values={full.thirdPrize} unavailable={t.unavailable} amount="80,000 THB"/>
-        <PrizeGroup title={t.fourth} values={full.fourthPrize} unavailable={t.unavailable} amount="40,000 THB"/>
-        <PrizeGroup title={t.fifth} values={full.fifthPrize} unavailable={t.unavailable} amount="20,000 THB"/>
+       <summary>{t.morePrizes}<ChevronDown size={17} aria-hidden="true"/></summary>
+       <div className="home-prize-tiers">
+        <PrizeGroup collapsible title={t.near} values={full.nearFirst} unavailable={t.unavailable} amount="100,000 THB"/>
+        <PrizeGroup collapsible title={t.second} values={full.secondPrize} unavailable={t.unavailable} amount="200,000 THB"/>
+        <PrizeGroup collapsible title={t.third} values={full.thirdPrize} unavailable={t.unavailable} amount="80,000 THB"/>
+        <PrizeGroup collapsible title={t.fourth} values={full.fourthPrize} unavailable={t.unavailable} amount="40,000 THB"/>
+        <PrizeGroup collapsible title={t.fifth} values={full.fifthPrize} unavailable={t.unavailable} amount="20,000 THB"/>
        </div>
       </details>
       <footer><span>{full.source.split(" (preliminary)")[0]}</span><Link href={`/results/${full.drawDate}`}>{t.details}<ArrowRight size={15}/></Link></footer>
@@ -72,16 +72,33 @@ export default function Home({data,initialDate,initialTicket}:{data:Data;initial
  </main>
 }
 
-function PrizeGroup({title,values,unavailable,amount}:{title:string;values:string[];unavailable:string;amount:string}){
+function PrizeGroup({title,values,unavailable,amount,collapsible=false}:{
+ title:string;
+ values:string[];
+ unavailable:string;
+ amount:string;
+ collapsible?:boolean;
+}){
+ const numbers = <div className="home-prize-numbers">
+  {values.length?values.map((number,index)=><b key={index}>{number}</b>):<span className="home-prize-unavailable">{unavailable}</span>}
+ </div>;
+ if(collapsible){
+  return <details className="home-prize-tier" name="home-other-prize-tier">
+   <summary>
+    <span>{title}</span>
+    <span className="home-prize-tier-amount">{amount}</span>
+    <ChevronDown size={15} aria-hidden="true"/>
+   </summary>
+   {numbers}
+  </details>;
+ }
  return <section className="home-prize-group">
   <header>
    <h3>{title}</h3>
    <span className="home-prize-amount">{amount}</span>
   </header>
-  <div className="home-prize-numbers">
-   {values.length?values.map((number,index)=><b key={index}>{number}</b>):<span className="home-prize-unavailable">{unavailable}</span>}
-  </div>
- </section>
+  {numbers}
+ </section>;
 }
 function QuickTicketCheck({latestDate,initialDate,initialTicket,t}:{latestDate:string;initialDate:string;initialTicket:string;t:typeof phase6dCopy.en}){
  const {language}=useLanguage();

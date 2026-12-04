@@ -593,26 +593,73 @@
   margin-top: .7rem;
 }
 
-#main-content .home-more-prizes > summary {
-  align-content: center;
+#main-content .home-more-prizes summary {
+  display: grid;
+  align-items: center;
+  gap: .5rem;
   min-height: 2.75rem;
-  padding: .5rem .7rem;
+  padding: .55rem .7rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.home-more-prizes summary::-webkit-details-marker {
+  display: none;
+}
+
+#main-content .home-more-prizes > summary {
+  grid-template-columns: minmax(0, 1fr) auto;
   border-radius: .55rem;
   background: var(--site-subtle);
 }
 
-#main-content .home-more-prizes .home-prize-numbers {
-  display: grid !important;
-  padding: 0;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 4.55rem), 1fr));
-  gap: .3rem .4rem;
+.home-more-prizes details[open] > summary svg,
+.home-more-prizes[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.home-prize-tiers {
   margin-top: .45rem;
 }
 
+.home-prize-tier {
+  border-bottom: 1px solid var(--site-border);
+}
+
+#main-content .home-prize-tier > summary {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  color: var(--site-ink);
+  font-size: var(--site-body);
+  font-weight: 650;
+}
+
+#main-content .home-prize-tier[open] > summary,
+#main-content .home-prize-tier > summary:hover {
+  background: var(--site-subtle);
+}
+
+.home-prize-tier-amount {
+  color: var(--site-muted);
+  white-space: nowrap;
+  font-size: var(--site-label);
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+}
+
+#main-content .home-more-prizes .home-prize-numbers {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 4.35rem), 1fr));
+  gap: .4rem;
+  padding: .65rem .7rem .8rem;
+}
+
 #main-content .home-more-prizes .home-prize-numbers > b {
-  justify-content: start;
+  justify-content: center;
+  min-height: 1.95rem;
+  border-radius: .35rem;
+  background: var(--site-subtle) !important;
   color: var(--site-accent) !important;
-  font-size: 1rem;
+  font-size: var(--site-body);
   line-height: 1.4;
 }
 
