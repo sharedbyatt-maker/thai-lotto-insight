@@ -753,6 +753,13 @@
   background: var(--site-surface);
 }
 
+.archive-latest dl > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+}
+
 .archive-latest dd {
   margin: .15rem 0 0;
   font-size: clamp(1.3rem, 5.4vw, 2rem);
