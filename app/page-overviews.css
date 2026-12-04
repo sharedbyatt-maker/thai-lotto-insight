@@ -152,10 +152,6 @@
   line-height: 1.4;
 }
 
-.prediction-rankings + .evidence-disclosure {
-  margin-top: .85rem;
-}
-
 .prediction-ranking-note {
   margin: .3rem 0 .7rem;
   color: #51685b;

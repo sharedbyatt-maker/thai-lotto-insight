@@ -1,7 +1,7 @@
 "use client";
 import Link from"next/link";
 import type{readPredictionCenter}from"../../lib/public-analysis";
-import{BadgeCheck,CalendarClock,LockKeyhole,ShieldAlert}from"lucide-react";
+import{BadgeCheck,CalendarClock,LockKeyhole}from"lucide-react";
 import{PublicPage,DataMeta}from"../../components/public-shell";
 import{useLanguage}from"../../components/language-provider";
 import type{TranslationKey}from"../../lib/i18n";
@@ -40,17 +40,8 @@ export default function PredictionCenter({data: d}: {data: Analysis | null}) {
     </dl>
   </div>
 </header>
-<nav className="prediction-section-nav" aria-label={c.twoDigit}><a href="#rankings">{c.rankings}</a>{canonicalPicks.length>0&&<a href="#why">{c.explainWhy}</a>}<a href="#evidence">{c.evidence}</a></nav>
+<nav className="prediction-section-nav" aria-label={c.twoDigit}><a href="#rankings">{c.rankings}</a>{canonicalPicks.length>0&&<a href="#why">{c.explainWhy}</a>}</nav>
 <section className="panel-premium prediction-rankings" id="rankings"><div className="prediction-heading"><h2>{t("top5")}</h2><span className="badge"><LockKeyhole size={13}/>{t("locked")}</span></div><p className="prediction-ranking-note">{c.rankingNote}</p>{canonicalPicks.length?<div className="prediction-card-grid">{canonicalPicks.slice(0,5).map((x:any,index:number)=><PredictionCard reasonId={index===0?"why":undefined} c={c} key={x.number} x={x} maximum={canonicalPicks[0].score} t={t}/>)}</div>:<div className="empty mt-5">{t("noPicks")}</div>}<p className="prediction-lock-note">{t("predictionLockedText")}</p></section>
-<section className="evidence-disclosure" id="evidence">
-  <ShieldAlert size={22} aria-hidden="true"/>
-  <div>
-    <b>{c.evidenceStatus}</b>
-    <p>{t("disclaimer")}</p>
-    <p>{c.evidenceBody}</p>
-  </div>
-  <Link href="/backtest">{c.openBacktest}</Link>
-</section>
 {outlook ? <>
 <section className="prediction-digit-summaries mt-5 grid gap-5 md:grid-cols-2"><DigitPanel title={t("strongTens")} rows={outlook.tens.slice(0,3)} t={t}/><DigitPanel title={t("strongUnits")} rows={outlook.units.slice(0,3)} t={t}/></section>
 <section className="panel mt-5"><h2 className="text-2xl font-black">{t("longAbsentDigits")}</h2><p className="mt-2 text-sm text-[#79501d]">{t("longAbsentNote")}</p><div className="mt-5 grid gap-5 md:grid-cols-2"><GapList title={t("tensDigits")} rows={outlook.tens} t={t}/><GapList title={t("unitsDigits")} rows={outlook.units} t={t}/></div></section>
