@@ -54,25 +54,7 @@
   padding: clamp(.85rem, 2.5vw, 1.3rem);
 }
 
-.archive-source {
-  margin-top: .75rem;
-}
-
-.archive-source summary {
-  align-content: center;
-  min-height: 2.75rem;
-  color: #39594a;
-  font-size: .8rem;
-  font-weight: 750;
-  cursor: pointer;
-}
-
-.archive-source > div {
-  margin-top: .3rem;
-}
-
 .dark .archive-heading p,
-.dark .archive-source summary,
 .dark .archive-filters label,
 .dark .results-archive .archive-row small {
   color: #b9dfca;

@@ -8,7 +8,7 @@ import {p2} from "../lib/phase2-i18n";
 import type {readPublicResults} from "../lib/public-draws";
 import {AdSlot} from "./ad-slot";
 import {useLanguage} from "./language-provider";
-import {DataMeta, PublicPage} from "./public-shell";
+import {PublicPage} from "./public-shell";
 
 type Data = Awaited<ReturnType<typeof readPublicResults>> | {
   status: "source_error";
@@ -65,7 +65,6 @@ export default function ResultsPage({data}: {data: Data}) {
       <AdSlot placement="results_inline"/>
       {live && <article className="panel-premium mb-6">
         <time className="font-bold" dateTime={live.drawDate}>{live.drawDate}</time>
-        <p className="mt-2 text-sm">{live.source.split(" ")[0]}</p>
         <div className="my-4 flex flex-wrap gap-4 font-bold">
           {live.firstPrize && <span>{t("firstPrize")} {live.firstPrize}</span>}
           {live.front3.length > 0 && <span>{t("front3")} {live.front3.join(" · ")}</span>}
@@ -94,22 +93,25 @@ export default function ResultsPage({data}: {data: Data}) {
           </label>
         </div>
 
-        {latest && <div className="archive-latest mt-4 grid gap-3 md:grid-cols-[1fr_auto] md:items-center">
-          <div>
-            <small>{p2(language,"latestInView")}</small>
-            <div className="mt-2 flex flex-wrap items-baseline gap-4">
-              <time className="font-bold" dateTime={latest.drawDate}>{latest.drawDate}</time>
-              <span className="font-mono text-3xl font-black tracking-[.08em]">{latest.firstPrize}</span>
-              <span className="rounded-full bg-white/10 px-3 py-1 font-mono text-lg font-black">{t("last2")}: {latest.last2}</span>
+        {latest && <section className="archive-latest" aria-labelledby="archive-latest-title">
+          <header>
+            <h2 id="archive-latest-title">{p2(language,"latestInView")}</h2>
+            <time dateTime={latest.drawDate}>{latest.drawDate}</time>
+          </header>
+          <dl>
+            <div>
+              <dt>{t("firstPrize")}</dt>
+              <dd>{latest.firstPrize || "—"}</dd>
             </div>
-          </div>
-          <Link className="rounded-xl px-4 py-2.5 text-center font-black" href={`/results/${latest.drawDate}`}>{p2(language,"viewDraw")} →</Link>
-        </div>}
-
-        <details className="archive-source">
-          <summary>{t("source")}</summary>
-          <DataMeta data={data}/>
-        </details>
+            <div className="archive-preview-last-two">
+              <dt>{t("last2")}</dt>
+              <dd>{latest.last2 || "—"}</dd>
+            </div>
+          </dl>
+          <Link className="archive-preview-link" href={`/results/${latest.drawDate}`}>
+            {p2(language,"viewDraw")}<ArrowRight size={16} aria-hidden="true"/>
+          </Link>
+        </section>}
       </div>
 
       {pageDraws.length > 0 ? <section className="archive-history" aria-labelledby="archive-list-heading">
