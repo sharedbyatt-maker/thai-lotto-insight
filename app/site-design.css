@@ -389,6 +389,31 @@
   font-weight: 670;
 }
 
+#main-content .home-checker-date input[type="date"] {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 2.75rem;
+  margin: 0 0 .35rem;
+  padding: .45rem .65rem;
+  border-radius: .55rem;
+  color-scheme: light;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.dark #main-content .home-checker-date input[type="date"] {
+  color-scheme: dark;
+}
+
+#main-content .home-checker-date small {
+  color: var(--site-muted);
+  line-height: 1.45;
+}
+
 #main-content .home-checker-tools .home-scan-link {
   border: 0;
   background: var(--site-subtle);
