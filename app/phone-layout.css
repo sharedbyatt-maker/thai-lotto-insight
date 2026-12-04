@@ -219,24 +219,8 @@
     gap: .5rem;
   }
 
-  .prediction-pick-card .prediction-reasons span,
-  .saved-tickets .archive-row p {
+  .prediction-pick-card .prediction-reasons span {
     overflow-wrap: anywhere;
-  }
-
-  .saved-tickets .saved-ticket-controls,
-  .saved-tickets .saved-ticket-backup {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .saved-tickets .archive-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-  }
-
-  .saved-tickets .archive-row button {
-    min-width: 2.75rem;
   }
 }
 
